@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "kinesis-1", "kind": "kinesis", "title": "クリック", "props": {"mode": "オンデマンド"}},
+    {"id": "kinesis-2", "kind": "kinesis", "title": "Kinesis", "props": {"mode": "プロビジョンド"}}
+  ],
+  "edges": []
+}

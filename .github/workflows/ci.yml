@@ -1,0 +1,146 @@
+# Checks on every push and pull request:
+# - engine: format, clippy (no warnings) and the Rust tests
+# - formats: the generated code passes cfn-lint, `cdk synth` (same content as the CloudFormation output)
+#   and `terraform validate`, for the graph with every line, about 400 random graphs and
+#   one graph per line (about 1,800). CDK and Terraform run in batches (see tests/support/formats.rs).
+# - web: Biome, type check and build, then the behaviour checks in headless Chrome.
+#   Speed is not judged here (shared machines are noisy); measure it locally with `pnpm measure`.
+#
+# Verification tools are pinned to the versions the output was checked with and are not
+# dependencies of the repository.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CFN_LINT_VERSION: "1.61.0"
+  CDK_LIB_VERSION: "2.278.0"
+  CONSTRUCTS_VERSION: "10.8.1"
+  TYPESCRIPT_VERSION: "5.9.3"
+  TERRAFORM_VERSION: "1.9.8"
+  AWSCC_VERSION: "1.112.0"
+  AWS_PROVIDER_VERSION: "6.75.0"
+  WASM_BINDGEN_VERSION: "0.2.130"
+  PNPM_VERSION: "10.30.1"
+  NODE_VERSION: "24"
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/engine
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup component add rustfmt clippy
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/engine/target
+          key: engine-${{ runner.os }}-${{ hashFiles('packages/engine/Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  formats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/engine
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/engine/target
+          key: formats-${{ runner.os }}-${{ hashFiles('packages/engine/Cargo.lock') }}
+      - name: Install cfn-lint
+        run: |
+          pipx install uv
+          uv tool install "cfn-lint==${CFN_LINT_VERSION}"
+      - name: Prepare CDK
+        run: |
+          mkdir -p "$RUNNER_TEMP/cdk" && cd "$RUNNER_TEMP/cdk"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund \
+            "aws-cdk-lib@${CDK_LIB_VERSION}" "constructs@${CONSTRUCTS_VERSION}" "typescript@${TYPESCRIPT_VERSION}"
+      - name: Prepare Terraform
+        run: |
+          mkdir -p "$RUNNER_TEMP/tf" && cd "$RUNNER_TEMP/tf"
+          cat > main.tf <<EOF
+          terraform {
+            required_providers {
+              awscc = { source = "hashicorp/awscc", version = "${AWSCC_VERSION}" }
+              aws   = { source = "hashicorp/aws", version = "${AWS_PROVIDER_VERSION}" }
+            }
+          }
+          EOF
+          terraform init -input=false
+      - run: cargo test --release --test combos --no-run
+      - name: cfn-lint
+        run: cargo test --release --test combos cfn_lint -- --ignored --nocapture
+      - name: CDK
+        env:
+          HOZO_CDK_DIR: ${{ runner.temp }}/cdk
+        run: cargo test --release --test combos cdk_ -- --ignored --nocapture
+      - name: Terraform
+        env:
+          HOZO_TF_DIR: ${{ runner.temp }}/tf
+        run: cargo test --release --test combos terraform_ -- --ignored --nocapture
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm install -g "pnpm@${PNPM_VERSION}"
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@v6.1.0
+        id: bindgen
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-${{ runner.os }}-${{ env.WASM_BINDGEN_VERSION }}
+      - if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version "${WASM_BINDGEN_VERSION}" --locked
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            packages/engine/target
+          key: web-${{ runner.os }}-${{ hashFiles('packages/engine/Cargo.lock') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - name: Behaviour checks (headless Chrome)
+        run: node scripts/measure.mjs --ci

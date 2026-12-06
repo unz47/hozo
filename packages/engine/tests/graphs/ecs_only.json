@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "公開 A", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "パブリック"}},
+    {"id": "ecs-1", "kind": "ecs", "title": "受付", "parent": "subnet-1", "props": {"cpu": "0.25 vCPU", "memory": "512", "count": "1"}}
+  ],
+  "edges": [
+  ]
+}

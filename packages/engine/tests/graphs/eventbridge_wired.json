@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "props": {"runtime": "nodejs22.x", "memory": "128", "timeout": "3"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "集計", "props": {"runtime": "python3.13"}},
+    {"id": "s3-1", "kind": "s3", "title": "S3", "props": {"block": true}},
+    {"id": "eventbridge-1", "kind": "eventbridge", "title": "EventBridge", "props": {"kind": "イベント"}},
+    {"id": "eventbridge-2", "kind": "eventbridge", "title": "毎朝", "props": {"kind": "スケジュール"}},
+    {"id": "sns-1", "kind": "sns", "title": "SNS", "props": {"fifo": false}},
+    {"id": "sns-2", "kind": "sns", "title": "順番どおり", "props": {"fifo": true}},
+    {"id": "sqs-1", "kind": "sqs", "title": "SQS", "props": {"fifo": false, "visibility": "30"}},
+    {"id": "sqs-2", "kind": "sqs", "title": "順番キュー", "props": {"fifo": true, "visibility": "30"}},
+    {"id": "external-1", "kind": "external", "title": "外部"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "eventbridge-1"},
+    {"id": "e2", "source": "eventbridge-1", "target": "lambda-2"},
+    {"id": "e3", "source": "eventbridge-1", "target": "sqs-1"},
+    {"id": "e4", "source": "eventbridge-1", "target": "sqs-2"},
+    {"id": "e5", "source": "eventbridge-1", "target": "sns-1"},
+    {"id": "e6", "source": "eventbridge-1", "target": "sns-2"},
+    {"id": "e7", "source": "s3-1", "target": "eventbridge-1"},
+    {"id": "e8", "source": "eventbridge-2", "target": "lambda-2"},
+    {"id": "e9", "source": "eventbridge-2", "target": "sqs-1"},
+    {"id": "e10", "source": "lambda-1", "target": "eventbridge-2"},
+    {"id": "e11", "source": "s3-1", "target": "eventbridge-2"},
+    {"id": "e12", "source": "eventbridge-1", "target": "external-1"},
+    {"id": "e13", "source": "eventbridge-1", "target": "lambda-1"}
+  ]
+}

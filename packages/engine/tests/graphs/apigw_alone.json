@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "apigw-1", "kind": "apigw", "title": "API Gateway", "props": {"type": "HTTP", "auth": "なし"}},
+    {"id": "cognito-1", "kind": "cognito", "title": "Cognito", "props": {"signin": "メールアドレス", "mfa": false}}
+  ],
+  "edges": []
+}

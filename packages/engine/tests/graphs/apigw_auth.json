@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {"id": "apigw-1", "kind": "apigw", "title": "注文 API", "props": {"type": "HTTP", "auth": "なし"}},
+    {"id": "apigw-2", "kind": "apigw", "title": "社内 API", "props": {"type": "REST", "auth": "IAM"}},
+    {"id": "apigw-3", "kind": "apigw", "title": "連携 API", "props": {"type": "HTTP", "auth": "JWT"}},
+    {"id": "cognito-1", "kind": "cognito", "title": "会員", "props": {"signin": "メールアドレス", "mfa": false}},
+    {"id": "cognito-2", "kind": "cognito", "title": "管理者", "props": {"signin": "ユーザー名", "mfa": true}},
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "在庫", "props": {"runtime": "python3.13"}},
+    {"id": "sqs-1", "kind": "sqs", "title": "受付", "props": {"fifo": false, "visibility": "30"}},
+    {"id": "sqs-2", "kind": "sqs", "title": "順番待ち", "props": {"fifo": true, "visibility": "30"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "apigw-1", "target": "lambda-1"},
+    {"id": "e2", "source": "apigw-1", "target": "lambda-2"},
+    {"id": "e3", "source": "apigw-1", "target": "sqs-1"},
+    {"id": "e4", "source": "apigw-1", "target": "cognito-1"},
+    {"id": "e5", "source": "apigw-1", "target": "cognito-2"},
+    {"id": "e6", "source": "apigw-2", "target": "lambda-1"},
+    {"id": "e7", "source": "apigw-3", "target": "sqs-2"}
+  ]
+}

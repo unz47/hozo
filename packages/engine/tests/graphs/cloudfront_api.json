@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "cloudfront-2", "kind": "cloudfront", "title": "", "props": {"https": false}},
+    {"id": "apigw-1", "kind": "apigw", "title": "API"},
+    {"id": "apigw-2", "kind": "apigw", "title": "管理 API"},
+    {"id": "route53-1", "kind": "route53", "title": "Route 53", "props": {"domain": "hozo.example"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "cloudfront-2", "target": "apigw-1"},
+    {"id": "e2", "source": "cloudfront-2", "target": "apigw-2"},
+    {"id": "e3", "source": "route53-1", "target": "cloudfront-2"},
+    {"id": "e4", "source": "route53-1", "target": "apigw-2"}
+  ]
+}

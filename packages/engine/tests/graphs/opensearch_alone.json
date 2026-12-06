@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "opensearch-1", "kind": "opensearch", "title": "検索", "parent": "subnet-1", "props": {"class": "t3.small.search", "count": "1"}},
+    {"id": "opensearch-2", "kind": "opensearch", "title": "箱の外"}
+  ],
+  "edges": []
+}

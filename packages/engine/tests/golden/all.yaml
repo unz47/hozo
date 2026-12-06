@@ -1,0 +1,346 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Parameters:
+  Function3CodeBucket:
+    Type: String
+  Function3CodeKey:
+    Type: String
+
+Resources:
+  # ── 部品 ──
+
+  # VPC
+  Vpc1:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: "10.0.0.0/16"
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+
+  # 注文
+  Function1:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !GetAtt Function1Role.Arn
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({ statusCode: 200 });
+      Environment:
+        Variables:
+          TABLE_NAME_TABLE1: !Ref Table1
+          TABLE_NAME_TABLE2: !Ref Table2
+          QUEUE_URL: !Ref Queue1
+          FUNCTION_NAME: !Ref Function2
+
+  # 集計
+  Function2:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 3
+      Role: !GetAtt Function2Role.Arn
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 200}
+
+  # 変換
+  Function3:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: java21
+      Handler: example.Handler::handleRequest
+      MemorySize: 128
+      Timeout: 3
+      Role: !GetAtt Function3Role.Arn
+      Code:
+        S3Bucket: !Ref Function3CodeBucket
+        S3Key: !Ref Function3CodeKey
+
+  # orders
+  Table1:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: orderId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orderId
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  # DynamoDB
+  Table2:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+
+  # S3
+  Bucket1:
+    Type: AWS::S3::Bucket
+    DependsOn:
+      - Bucket1ToFunction1Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt Function1.Arn
+
+  # SQS
+  Queue1:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+
+  # 通知
+  Queue2:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 30
+
+  # ── 権限 ──
+
+  # 注文 の実行ロール
+  Function1Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+
+  # 集計 の実行ロール
+  Function2Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+
+  # 変換 の実行ロール
+  Function3Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+
+  # 注文 → orders
+  Function1ToTable1Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function1ToTable1
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:BatchGetItem
+              - dynamodb:Query
+              - dynamodb:Scan
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:BatchWriteItem
+            Resource:
+              - !GetAtt Table1.Arn
+              - !Sub "${Table1.Arn}/index/*"
+
+  # 注文 → DynamoDB
+  Function1ToTable2Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function1ToTable2
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:BatchGetItem
+              - dynamodb:Query
+              - dynamodb:Scan
+            Resource:
+              - !GetAtt Table2.Arn
+              - !Sub "${Table2.Arn}/index/*"
+
+  # 注文 → S3
+  Function1ToBucket1Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function1ToBucket1
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub "${Bucket1.Arn}/*"
+
+  # 注文 → SQS
+  Function1ToQueue1Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function1ToQueue1
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue1.Arn
+
+  # 注文 → 集計
+  Function1ToFunction2Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function1ToFunction2
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Function2.Arn
+
+  # SQS → 注文
+  Queue1ToFunction1Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Queue1ToFunction1
+      Roles:
+        - !Ref Function1Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - sqs:ReceiveMessage
+              - sqs:DeleteMessage
+              - sqs:GetQueueAttributes
+            Resource: !GetAtt Queue1.Arn
+
+  # orders → 集計
+  Table1ToFunction2Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Table1ToFunction2
+      Roles:
+        - !Ref Function2Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetRecords
+              - dynamodb:GetShardIterator
+              - dynamodb:DescribeStream
+            Resource: !GetAtt Table1.StreamArn
+          - Effect: Allow
+            Action: dynamodb:ListStreams
+            Resource: "*"
+
+  # S3 → 注文
+  Bucket1ToFunction1Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Function1.Arn
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+
+  # 集計 → 注文
+  Function2ToFunction1Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: Function2ToFunction1
+      Roles:
+        - !Ref Function2Role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Function1.Arn
+
+  # ── 配線 ──
+
+  # SQS → 注文
+  Queue1ToFunction1Mapping:
+    Type: AWS::Lambda::EventSourceMapping
+    DependsOn:
+      - Queue1ToFunction1Policy
+    Properties:
+      EventSourceArn: !GetAtt Queue1.Arn
+      FunctionName: !Ref Function1
+
+  # orders → 集計
+  Table1ToFunction2Mapping:
+    Type: AWS::Lambda::EventSourceMapping
+    DependsOn:
+      - Table1ToFunction2Policy
+    Properties:
+      EventSourceArn: !GetAtt Table1.StreamArn
+      FunctionName: !Ref Function2
+      StartingPosition: LATEST

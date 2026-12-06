@@ -1,0 +1,27 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "受付", "props": {"runtime": "nodejs22.x", "memory": "128", "timeout": "3"}},
+    {"id": "stepfunctions-1", "kind": "stepfunctions", "title": "注文の流れ", "props": {"type": "標準"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "在庫", "props": {"runtime": "python3.13", "memory": "128", "timeout": "3"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "注文", "props": {"pk": "orderId"}},
+    {"id": "sqs-1", "kind": "sqs", "title": "発送", "props": {"fifo": true, "visibility": "30"}},
+    {"id": "sqs-2", "kind": "sqs", "title": "記録", "props": {"fifo": false, "visibility": "30"}},
+    {"id": "bedrock-1", "kind": "bedrock", "title": "要約", "props": {"model": "amazon.nova-lite-v1:0"}},
+    {"id": "ecs-1", "kind": "ecs", "title": "ECS", "props": {}},
+    {"id": "stepfunctions-2", "kind": "stepfunctions", "title": "照会", "props": {"type": "高速"}},
+    {"id": "bedrock-2", "kind": "bedrock", "title": "Bedrock", "props": {"model": ""}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "stepfunctions-1"},
+    {"id": "e2", "source": "stepfunctions-1", "target": "lambda-2"},
+    {"id": "e3", "source": "stepfunctions-1", "target": "dynamodb-1", "access": "write"},
+    {"id": "e4", "source": "stepfunctions-1", "target": "ecs-1"},
+    {"id": "e5", "source": "stepfunctions-1", "target": "sqs-1"},
+    {"id": "e6", "source": "stepfunctions-1", "target": "sqs-2"},
+    {"id": "e7", "source": "stepfunctions-1", "target": "bedrock-1"},
+    {"id": "e8", "source": "stepfunctions-1", "target": "lambda-1"},
+    {"id": "e9", "source": "lambda-2", "target": "stepfunctions-2"},
+    {"id": "e10", "source": "stepfunctions-2", "target": "dynamodb-1", "access": "read"},
+    {"id": "e11", "source": "stepfunctions-2", "target": "bedrock-2"}
+  ]
+}

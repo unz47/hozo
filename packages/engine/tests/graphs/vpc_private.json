@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "VPC", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "プライベート"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 2", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "プライベート"}},
+    {"id": "subnet-3", "kind": "subnet", "title": "公開", "parent": "vpc-1", "props": {"cidr": "192.168.0.9/24", "scope": "パブリック"}},
+    {"id": "natgw-1", "kind": "natgw", "title": "出口", "parent": "subnet-2"},
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "parent": "subnet-1", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "公開の関数", "parent": "subnet-3", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-3", "kind": "lambda", "title": "じか", "parent": "vpc-1", "props": {"runtime": "nodejs22.x"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "id", "billing": "オンデマンド"}},
+    {"id": "s3-1", "kind": "s3", "title": "S3", "props": {"block": true}},
+    {"id": "external-1", "kind": "external", "title": "決済"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "dynamodb-1"},
+    {"id": "e2", "source": "lambda-1", "target": "s3-1"},
+    {"id": "e3", "source": "lambda-2", "target": "external-1"},
+    {"id": "e4", "source": "lambda-1", "target": "lambda-2"}
+  ]
+}

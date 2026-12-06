@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "ses-1", "kind": "ses", "title": "SES", "props": {"domain": "example.com"}},
+    {"id": "ses-2", "kind": "ses", "title": "お知らせメール", "props": {"domain": "mail.hozo.test"}}
+  ],
+  "edges": []
+}

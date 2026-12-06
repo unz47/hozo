@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"id": "cloudfront-1", "kind": "cloudfront", "title": "CDN", "props": {"https": true, "price": "すべて"}},
+    {"id": "route53-1", "kind": "route53", "title": "Route 53", "props": {"domain": "hozo.example"}},
+    {"id": "waf-1", "kind": "waf", "title": "WAF", "props": {"managed": true}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "route53-1", "target": "cloudfront-1"},
+    {"id": "e2", "source": "waf-1", "target": "cloudfront-1"}
+  ]
+}

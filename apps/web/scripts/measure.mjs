@@ -1,0 +1,970 @@
+// 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
+// 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci]
+// --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
+import { spawn } from "node:child_process";
+import { chromium } from "@playwright/test";
+
+const shotDir = process.argv.includes("--shot")
+  ? process.argv[process.argv.indexOf("--shot") + 1]
+  : null;
+const ci = process.argv.includes("--ci");
+const URL = "http://localhost:4173/";
+const server = spawn("pnpm", ["exec", "vite", "preview", "--port", "4173", "--strictPort"], {
+  stdio: "ignore",
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0;
+const check = (label, ok, detail = "") => {
+  if (!ok) failed++;
+  console.log(`${ok ? "OK  " : "NG  "} ${label}${detail ? `  (${detail})` : ""}`);
+};
+
+async function open(browser, query = "", lang = "ja") {
+  // 言葉はブラウザの言語に合わせて決まるので、日本語に固定する（英語は lang で指定したときだけ）
+  const page = await browser.newPage({
+    viewport: { width: 1680, height: 1000 },
+    locale: lang === "en" ? "en-US" : "ja-JP",
+  });
+  for (let i = 0; i < 40; i++) {
+    try {
+      await page.goto(URL + query);
+      break;
+    } catch {
+      await sleep(250);
+    }
+  }
+  await page.waitForSelector(".react-flow__node");
+  await sleep(300);
+  return page;
+}
+const state = (page) =>
+  page.evaluate(() => {
+    const s = window.__hozo.store.getState();
+    return {
+      edges: s.edges.map((e) => e.id),
+      past: s.past.length,
+      nodes: Object.fromEntries(
+        s.nodes.map((n) => [
+          n.id,
+          { ...n.position, w: n.width, h: n.height, parent: n.parentId ?? null },
+        ]),
+      ),
+    };
+  });
+const rect = (page, id) => page.locator(`.react-flow__node[data-id="${id}"]`).boundingBox();
+
+/** 部品の中心をつかみ、(dx, dy) だけ動かす。hold があれば、離す前にその関数を呼ぶ。 */
+async function dragBy(page, id, dx, dy, hold) {
+  const r = await rect(page, id);
+  const x = r.x + 100;
+  const y = r.y + 14;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 24 });
+  await sleep(350);
+  const held = hold ? await hold() : undefined;
+  await page.mouse.up();
+  await sleep(700);
+  return held;
+}
+
+const centre = async (page, selector) => {
+  const r = await page.locator(selector).first().boundingBox();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+const peg = (page, id) => centre(page, `.react-flow__node[data-id="${id}"] .peg`);
+const hole = (page, id) => centre(page, `.react-flow__node[data-id="${id}"] .hole`);
+
+/** 栓から線を引き、(x, y) まで運ぶ。hold があれば、離す前にその関数を呼ぶ。 */
+async function pull(page, fromId, x, y, hold) {
+  const p = await peg(page, fromId);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 24 });
+  const held = hold ? await hold() : undefined;
+  await page.mouse.up();
+  await sleep(700);
+  return held;
+}
+
+async function behaviour(browser) {
+  const page = await open(browser);
+  const s0 = await state(page);
+
+  // 1. 吸着：Lambda の栓から線を引き、DynamoDB の穴の 30px 手前で止める
+  const h = await hole(page, "dynamodb-1");
+  const tipGap = async () => {
+    const t = await centre(page, ".react-flow__connectionline .cord-tip");
+    return Math.hypot(t.x - h.x, t.y - h.y);
+  };
+  const pulled = await pull(page, "lambda-1", h.x - 26, h.y + 15, async () => {
+    const soon = await tipGap(); // 止めた直後：まだ吸われている途中のはず
+    await sleep(450);
+    return { soon, settled: await tipGap() };
+  });
+  check(
+    "吸着：線の先を穴の 30px 手前で止めると、穴まで吸い寄せられる",
+    pulled.settled < 1.5,
+    `止めた直後は残り ${pulled.soon.toFixed(1)}px → 落ち着いたあと ${pulled.settled.toFixed(1)}px`,
+  );
+  let s = await state(page);
+  check("はまる：離すと確定して、線でつながる", s.edges.includes("lambda-1>dynamodb-1"));
+  if (shotDir) await page.screenshot({ path: `${shotDir}/1-snapped.png` });
+
+  // 2. 弾かれる：S3 の線を DynamoDB の穴へ（S3 → DynamoDB はつながらない）
+  await pull(page, "s3-1", h.x - 10, h.y + 6);
+  s = await state(page);
+  const said = await page.evaluate(() => window.__hozo.store.getState().toast?.text ?? "");
+  check(
+    "弾かれる：つながらない相手には線がつかず、理由と直し方が出る",
+    s.edges.length === 1 && said.includes("つながりません") && said.includes("挟む"),
+    said,
+  );
+
+  // 2b. 何もないところで離すと、線は残らない
+  await pull(page, "s3-1", h.x + 300, h.y + 300);
+  s = await state(page);
+  check("何もないところで離しても、線は残らない", s.edges.length === 1 && s.past === 1);
+
+  // 3. 入れ子：Lambda をサブネットの箱に落とす
+  const sub = await rect(page, "subnet-1");
+  const l2 = await rect(page, "lambda-2");
+  await dragBy(page, "lambda-2", sub.x + 40 - l2.x, sub.y + 90 - l2.y);
+  s = await state(page);
+  check(
+    "入れ子：箱の上で離すだけで中に入る",
+    s.nodes["lambda-2"].parent === "subnet-1",
+    `箱の中の位置 ${s.nodes["lambda-2"].x},${s.nodes["lambda-2"].y}`,
+  );
+
+  // 4. 入れ子の弾かれ：S3 は箱に入らない
+  const c2 = await rect(page, "s3-1");
+  await dragBy(page, "s3-1", sub.x + 60 - c2.x, sub.y + 150 - c2.y);
+  s = await state(page);
+  check(
+    "入れ子：入らない部品は元の位置に戻る",
+    s.nodes["s3-1"].parent === null && s.nodes["s3-1"].x === s0.nodes["s3-1"].x,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/2-nested.png` });
+
+  // 5. 箱ごと動かすと中身もついてくる
+  const before = await rect(page, "lambda-2");
+  const vpc = await rect(page, "vpc-1");
+  await page.mouse.move(vpc.x + 400, vpc.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(vpc.x + 430, vpc.y + 60, { steps: 10 });
+  await page.mouse.up();
+  await sleep(500);
+  const after = await rect(page, "lambda-2");
+  const vpcAfter = await rect(page, "vpc-1");
+  const boxMove = { x: vpcAfter.x - vpc.x, y: vpcAfter.y - vpc.y };
+  const childMove = { x: after.x - before.x, y: after.y - before.y };
+  check(
+    "入れ子：箱を動かすと中の部品もついてくる",
+    boxMove.x > 20 &&
+      Math.abs(childMove.x - boxMove.x) < 0.5 &&
+      Math.abs(childMove.y - boxMove.y) < 0.5,
+    `箱 ${boxMove.x.toFixed(1)},${boxMove.y.toFixed(1)} / 部品 ${childMove.x.toFixed(1)},${childMove.y.toFixed(1)}`,
+  );
+
+  // 6. undo / redo
+  s = await state(page);
+  check(
+    "undo：成立した操作の数だけ履歴が積まれている（弾かれた操作は数えない）",
+    s.past === 3,
+    `${s.past} 手`,
+  );
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+z");
+  await sleep(200);
+  s = await state(page);
+  check(
+    "undo：全部戻すと最初の状態になる",
+    JSON.stringify(s.nodes) === JSON.stringify(s0.nodes) && s.edges.length === 0,
+  );
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+Shift+z");
+  await sleep(200);
+  s = await state(page);
+  check(
+    "redo：やり直すと元どおりになる",
+    s.edges.length === 1 && s.nodes["lambda-2"].parent === "subnet-1",
+  );
+
+  // 7. 箱の大きさを変える
+  const grip = (id, corner) =>
+    centre(page, `.react-flow__node[data-id="${id}"] .react-flow__resize-control.handle.${corner}`);
+  const resize = async (id, corner, dx, dy) => {
+    // 部品のつまみは、触れたときに出る
+    await page.locator(`.react-flow__node[data-id="${id}"]`).hover({ position: { x: 8, y: 8 } });
+    const g = await grip(id, corner);
+    await page.mouse.move(g.x, g.y);
+    await page.mouse.down();
+    await page.mouse.move(g.x + dx, g.y + dy, { steps: 20 });
+    await page.mouse.up();
+    await sleep(200);
+  };
+  const s1 = await state(page);
+  await resize("vpc-1", "bottom.right", 90, 60);
+  s = await state(page);
+  check(
+    "大きさ：VPC の右下の角を引くと、引いた分だけ広がる",
+    s.nodes["vpc-1"].w === s1.nodes["vpc-1"].w + 90 &&
+      s.nodes["vpc-1"].h === s1.nodes["vpc-1"].h + 60 &&
+      s.past === 4,
+    `${s1.nodes["vpc-1"].w}x${s1.nodes["vpc-1"].h} → ${s.nodes["vpc-1"].w}x${s.nodes["vpc-1"].h}`,
+  );
+  // 左上の角を引いても、中の部品は画面上で動かない
+  const childBefore = await rect(page, "lambda-2");
+  await resize("subnet-1", "top.left", -12, -8);
+  const childAfter = await rect(page, "lambda-2");
+  const s2 = await state(page);
+  check(
+    "大きさ：サブネットの左上の角を引いても、中の部品は動かない",
+    s2.nodes["subnet-1"].w > s.nodes["subnet-1"].w &&
+      Math.abs(childAfter.x - childBefore.x) < 0.5 &&
+      Math.abs(childAfter.y - childBefore.y) < 0.5,
+    `${s.nodes["subnet-1"].w}x${s.nodes["subnet-1"].h} → ${s2.nodes["subnet-1"].w}x${s2.nodes["subnet-1"].h}`,
+  );
+  // 中の部品がはみ出すほどには縮まない
+  await resize("subnet-1", "bottom.right", -400, -400);
+  const s3 = await state(page);
+  const sn = s3.nodes["subnet-1"];
+  const ch = s3.nodes["lambda-2"];
+  check(
+    "大きさ：中の部品がはみ出すところで止まる",
+    sn.w === ch.x + 180 + 12 && sn.h === ch.y + 72 + 12,
+    `${sn.w}x${sn.h}（中の Lambda は ${ch.x},${ch.y}）`,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/3-resized.png` });
+  const steps = s3.past - 3;
+  for (let i = 0; i < steps; i++) await page.keyboard.press("Meta+z");
+  await sleep(200);
+  s = await state(page);
+  check(
+    "大きさ：undo で元の大きさに戻る",
+    JSON.stringify(s.nodes) === JSON.stringify(s1.nodes),
+    `${steps} 手`,
+  );
+
+  // 7a. 部品の大きさも変えられる。穴と栓は辺の真ん中についてくる。undo で戻る
+  {
+    const b = await state(page);
+    await resize("dynamodb-1", "bottom.right", 60, 40);
+    const a = await state(page);
+    const box = await page.locator('.react-flow__node[data-id="dynamodb-1"]').boundingBox();
+    const port = await page
+      .locator('.react-flow__node[data-id="dynamodb-1"] .port')
+      .first()
+      .boundingBox();
+    const mid = Math.abs(port.y + port.height / 2 - (box.y + box.height / 2));
+    await page.keyboard.press("Meta+z");
+    await sleep(200);
+    const back = await state(page);
+    check(
+      "大きさ：部品の角を引くと広がり、穴は辺の真ん中のまま。undo で戻る",
+      a.nodes["dynamodb-1"].w === b.nodes["dynamodb-1"].w + 60 &&
+        a.nodes["dynamodb-1"].h === b.nodes["dynamodb-1"].h + 40 &&
+        mid < 1 &&
+        JSON.stringify(back.nodes) === JSON.stringify(b.nodes),
+      `${b.nodes["dynamodb-1"].w}x${b.nodes["dynamodb-1"].h} → ${a.nodes["dynamodb-1"].w}x${a.nodes["dynamodb-1"].h}`,
+    );
+  }
+
+  // 部品の一覧：分類を畳める。読みこみなおしても畳んだまま
+  {
+    const count = () => page.locator(".tray-item").count();
+    const all = await count();
+    await page.getByRole("button", { name: /^連携/ }).click();
+    const fewer = await count();
+    // 畳んだ分類はブラウザに保存される（次に開いたとき、ここから読む）
+    const saved = await page.evaluate(() => localStorage.getItem("tray-shut"));
+    await page.getByRole("button", { name: /^連携/ }).click();
+    check(
+      "部品の一覧：分類を畳めて、畳んだ分類は保存される。開けば戻る",
+      fewer === all - 6 && saved === '["連携"]' && (await count()) === all,
+      `${all} 個 → ${fewer} 個`,
+    );
+  }
+
+  // 7b. 部品の一覧から足した部品も、決まりどおりにつながる・弾かれる
+  const ids = () => page.evaluate(() => window.__hozo.store.getState().nodes.map((n) => n.id));
+  const added = async (label) => {
+    const had = await ids();
+    await page.getByRole("button", { name: label }).click();
+    await sleep(250);
+    return (await ids()).find((id) => !had.includes(id));
+  };
+  const api = await added("API Gateway");
+  const rds = await added("RDS");
+  const overlap = await page.evaluate(() => {
+    const rs = [...document.querySelectorAll(".react-flow__node")].map((e) => ({
+      id: e.dataset.id,
+      r: e.getBoundingClientRect(),
+    }));
+    const hit = (a, b) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return rs
+      .filter((a) => /^(apigw|rds)-/.test(a.id))
+      .flatMap((a) =>
+        rs.filter((b) => b.id !== a.id && hit(a.r, b.r)).map((b) => `${a.id}×${b.id}`),
+      );
+  });
+  check(
+    "部品：足した部品は、ほかの部品に重ならない場所に置かれる",
+    overlap.length === 0,
+    overlap.join(" "),
+  );
+  const before7 = (await state(page)).edges.length;
+  const lh = await hole(page, "lambda-1");
+  await pull(page, api, lh.x, lh.y);
+  const ah = await hole(page, api).catch(() => null);
+  s = await state(page);
+  const joined = s.edges.includes(`${api}>lambda-1`);
+  const rh = await hole(page, rds);
+  await pull(page, api, rh.x - 6, rh.y + 4);
+  const why = await page.evaluate(() => window.__hozo.store.getState().toast?.text ?? "");
+  const rdsPegs = await page.locator(`.react-flow__node[data-id="${rds}"] .peg`).count();
+  s = await state(page);
+  check(
+    "部品：足した API Gateway は Lambda につながり、RDS には理由つきで弾かれる",
+    joined &&
+      s.edges.length === before7 + 1 &&
+      why.includes("Lambda を挟む") &&
+      rdsPegs === 0 &&
+      ah,
+    why,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/3a-parts.png` });
+
+  // AWS の制約でコードにできない線（WAF → API Gateway）は、具体的な理由と直し方つきで弾かれる
+  {
+    const waf = await added("WAF");
+    const before = (await state(page)).edges.length;
+    const target = await hole(page, api);
+    await pull(page, waf, target.x - 6, target.y + 4);
+    const said = await page.evaluate(() => window.__hozo.store.getState().toast?.text ?? "");
+    check(
+      "部品：コードにできない線（WAF → API Gateway）は、理由と直し方つきで弾かれる",
+      (await state(page)).edges.length === before &&
+        said.includes("HTTP API") &&
+        said.includes("CloudFront"),
+      said,
+    );
+    // 足した WAF を戻して、このあとの手数の確認に影響させない
+    await page.keyboard.press("Meta+z");
+    await sleep(200);
+  }
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+z");
+  await sleep(200);
+
+  // 7c. AWS の外にいるものと、メモ
+  const user = await added("ユーザー");
+  const memo = await added("メモ");
+  await page.locator(`.react-flow__node[data-id="${memo}"] textarea`).fill("注文は 1 日 1 万件");
+  await page.locator(`.react-flow__node[data-id="${memo}"] textarea`).blur();
+  const s3h = await hole(page, "s3-1");
+  await pull(page, user, s3h.x - 6, s3h.y + 4);
+  const told = await page.evaluate(() => window.__hozo.store.getState().toast?.text ?? "");
+  const memoText = await page.evaluate(
+    (id) => window.__hozo.store.getState().nodes.find((n) => n.id === id)?.data.props.text,
+    memo,
+  );
+  s = await state(page);
+  check(
+    "外側とメモ：ユーザーは S3 にじかにはつながらず、メモには文字を書ける",
+    told.includes("CloudFront を挟む") && memoText === "注文は 1 日 1 万件" && s.past === 6,
+    `${told} / メモ「${memoText}」 / ${s.past} 手`,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/3c-outside.png` });
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Meta+z");
+  await sleep(200);
+
+  // 8. 部品を選んで詳細を編集する。チェックを入れた項目は部品に表示される
+  const l1 = await rect(page, "lambda-1");
+  await page.mouse.click(l1.x + 100, l1.y + 14);
+  await page.getByLabel("メモリ", { exact: true }).fill("512");
+  await page.getByLabel("名前").fill("注文を受ける");
+  await page.getByLabel("名前").press("Enter");
+  await page.getByRole("checkbox", { name: "メモリを部品に表示" }).check();
+  await sleep(200);
+  const detail = () =>
+    page.evaluate(() => {
+      const n = window.__hozo.store.getState().nodes.find((m) => m.id === "lambda-1");
+      const el = document.querySelector('.react-flow__node[data-id="lambda-1"]');
+      return {
+        memory: n.data.props.memory,
+        h: n.height,
+        text: el.textContent,
+        past: window.__hozo.store.getState().past.length,
+      };
+    });
+  let d = await detail();
+  check(
+    "詳細：選んだ部品の値を編集でき、チェックした項目が部品に表示される",
+    d.memory === "512" && d.h > 72 && d.text.includes("512 MB") && d.text.includes("注文を受ける"),
+    `高さ ${d.h}px、部品の文字「${d.text}」`,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/3b-detail.png` });
+  const edits = d.past - 3;
+  for (let i = 0; i < edits; i++) await page.keyboard.press("Meta+z");
+  await sleep(200);
+  d = await detail();
+  check(
+    "詳細：undo で元の値と表示に戻る",
+    d.memory === "128" && d.h === 72 && !d.text.includes("注文"),
+    `${edits} 手`,
+  );
+
+  // 9. 配色はシステムの設定に合わせる
+  const themeNow = () => page.evaluate(() => document.documentElement.dataset.theme);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await sleep(200);
+  const dark = await themeNow();
+  if (shotDir) await page.screenshot({ path: `${shotDir}/4-dark.png` });
+  await page.emulateMedia({ colorScheme: "light" });
+  await sleep(200);
+  const light = await themeNow();
+  if (shotDir) await page.screenshot({ path: `${shotDir}/5-light.png` });
+  await page.getByRole("button", { name: "ダークモードにする" }).click();
+  await sleep(200);
+  const forced = await themeNow();
+  check(
+    "配色：システムの設定に合わせて切り替わり、ボタンで上書きできる",
+    dark === "dark" && light === "light" && forced === "dark",
+    `システムがダーク → ${dark} / ライト → ${light} / ボタン → ${forced}`,
+  );
+  await page.close();
+}
+
+// 図からコードへ：下のドックに、種類ごとに分かれて出る
+async function codegen(browser) {
+  const page = await open(browser);
+  const code = () => page.locator(".code-scroll").textContent();
+  await page.waitForSelector(".code-scroll .block");
+  const sections = await page.locator(".code-section").allInnerTexts();
+  check(
+    "コード：部品を置いただけで出て、種類（部品・権限）ごとに区切られる",
+    (await code()).includes("Function1:") && sections.length === 2,
+    sections.map((s) => s.replace(/\s+/g, " ")).join(" / "),
+  );
+
+  const h = await hole(page, "dynamodb-1");
+  await pull(page, "lambda-1", h.x - 10, h.y + 6);
+  await sleep(300);
+  const text = await code();
+  check(
+    "即時反映：線をつなぐと、権限と環境変数がコードに出る",
+    text.includes("Function1ToTable1Policy:") && text.includes("TABLE_NAME: !Ref Table1"),
+  );
+
+  // 線を選ぶと、その線から来た行が光る（ポリシーのかたまりと、関数の中の環境変数）
+  await page.evaluate(() => {
+    const s = window.__hozo.store;
+    s.getState().setEdges((es) => es.map((e) => ({ ...e, selected: true })));
+  });
+  await sleep(500);
+  const lit = await page.locator(".ln.lit").allInnerTexts();
+  check(
+    "対応づけ：線を選ぶと、その線から来た行だけが光る",
+    lit.some((l) => l.includes("TABLE_NAME")) &&
+      lit.some((l) => l.includes("dynamodb:PutItem")) &&
+      !lit.some((l) => l.includes("Runtime")),
+    `${lit.length} 行`,
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/6-code.png` });
+
+  // 線の「できること」を読むだけにすると、書く権限が消える。undo で戻る
+  await page.getByLabel("できること").selectOption("read");
+  await sleep(200);
+  const readOnly = !(await code()).includes("dynamodb:PutItem");
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await sleep(200);
+  check(
+    "線の詳細：読むだけにすると書く権限が消え、undo で戻る",
+    readOnly && (await code()).includes("dynamodb:PutItem"),
+  );
+
+  // 権限：言葉で読める
+  await page.getByRole("tab", { name: /権限/ }).click();
+  const perm = (await page.locator(".perms li").allInnerTexts()).map((p) => p.replace(/\s+/g, " "));
+  check(
+    "権限：誰が・何に・何をできるかが、言葉で並ぶ",
+    perm.length === 1 && perm[0].includes("読む"),
+    perm[0],
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/7-permissions.png` });
+
+  // お知らせ：図に描かれていないのに補ったこと（サブネットのゾーンの振り分け）
+  await page.locator(".notice-chip").click();
+  const notice = await page.locator(".notices").textContent();
+  check(
+    "お知らせ：自動で補ったことが分かる",
+    notice.includes("補ったこと") && notice.includes("アベイラビリティゾーン"),
+  );
+  if (shotDir) await page.screenshot({ path: `${shotDir}/8-notices.png` });
+
+  // 危険箇所：バケットの公開ブロックを切ると、その場で赤くなり、なぜ・どう直すかが出る。戻せば消える
+  {
+    await page.locator('.react-flow__node[data-id="s3-1"]').click();
+    await page.getByLabel("公開ブロック", { exact: true }).click();
+    await sleep(200);
+    const red = await page.locator('.react-flow__node[data-id="s3-1"] .piece.danger').count();
+    const card = await page.locator(".pane .risks").textContent();
+    await page.getByRole("tab", { name: /チェック/ }).click();
+    const listed = await page.locator(".risk-list").textContent();
+    const guide = await page.locator(".checkov").textContent();
+    if (shotDir) await page.screenshot({ path: `${shotDir}/9-risk.png` });
+    await page.getByLabel("公開ブロック", { exact: true }).click();
+    await sleep(200);
+    const cleared = await page.locator('.react-flow__node[data-id="s3-1"] .piece.danger').count();
+    check(
+      "危険箇所：公開ブロックを切ると赤くなり、理由と直し方が出る。戻すと消える。Checkov の使い方も出る",
+      red === 1 &&
+        card.includes("公開ブロックがオフ") &&
+        card.includes("オンにしてください") &&
+        listed.includes("危険") &&
+        guide.includes("checkov -f template.yaml") &&
+        cleared === 0,
+    );
+  }
+
+  // 詳細設計：スキーマから作った「すべての項目」で、CloudFormation のプロパティを直接書ける。undo で戻る
+  {
+    await page.getByRole("tab", { name: "コード" }).click();
+    await page.locator('.react-flow__node[data-id="lambda-1"]').click();
+    await page.getByRole("button", { name: /すべての項目/ }).click();
+    const rows = await page.locator(".cfn-row").count();
+    await page.getByLabel("プロパティを探す").fill("Description");
+    const desc = page.locator('.cfn-row input[id$="-Description"]');
+    await desc.fill("注文を受ける");
+    await desc.press("Enter");
+    await sleep(200);
+    const written = (await code()).includes("注文を受ける");
+    if (shotDir) await page.screenshot({ path: `${shotDir}/10-cfn.png` });
+    await page.getByRole("button", { name: "元に戻す" }).click();
+    await sleep(200);
+    check(
+      "詳細設計：すべての項目（スキーマから）で値を書くとコードに出て、undo で消える",
+      rows > 20 && written && !(await code()).includes("注文を受ける"),
+      `項目 ${rows} 個`,
+    );
+  }
+
+  // 付随するリソース（関数のロール）も、選んで書ける。undo で戻る
+  {
+    await page
+      .getByLabel("書きかえるリソース")
+      .selectOption({ label: "Function1Role（AWS::IAM::Role）" });
+    await page.getByLabel("プロパティを探す").fill("MaxSessionDuration");
+    const field = page.locator('.cfn-row input[id$="-Role-MaxSessionDuration"]');
+    await field.fill("7200");
+    await field.press("Enter");
+    await sleep(200);
+    const written = (await code()).includes("MaxSessionDuration: 7200");
+    await page.getByRole("button", { name: "元に戻す" }).click();
+    await sleep(200);
+    check(
+      "詳細設計：付随するリソース（関数のロール）を選んで書け、undo で消える",
+      written && !(await code()).includes("MaxSessionDuration"),
+    );
+  }
+
+  // 料金：部品ごとの月額の目安が出て、使われ方を変えると使った分が変わる。固定のぶんは変わらない
+  {
+    await page.getByRole("tab", { name: /料金/ }).click();
+    const read = async () => ({
+      total: await page.locator(".cost-total strong").textContent(),
+      split: await page.locator(".cost-split").textContent(),
+      rows: await page.locator(".cost-list li").count(),
+    });
+    const medium = await read();
+    await page.getByLabel("使われ方").selectOption("large");
+    await sleep(200);
+    const large = await read();
+    if (shotDir) await page.screenshot({ path: `${shotDir}/11-cost.png` });
+    await page.getByLabel("使われ方").selectOption("medium");
+    // 部品を選ぶと、その部品だけ想定の量を変えられる。円でも見られる
+    await page.locator(".cost-list button", { hasText: "Lambda" }).first().click();
+    const field = page.getByLabel("月のリクエスト（回）");
+    await field.fill("50000000");
+    await field.blur();
+    await sleep(200);
+    const busy = await read();
+    await page.getByLabel("円でも見る：1 ドル").fill("150");
+    await sleep(100);
+    const yen = await page.locator(".cost-yen").textContent();
+    await page.getByRole("button", { name: "元に戻す" }).click();
+    await sleep(200);
+    const back = await read();
+    await page.evaluate(() => localStorage.removeItem("estimate"));
+    check(
+      "料金：部品ごとに想定の量を変えられ（undo で戻る）、円でも見られる",
+      busy.total !== medium.total && back.total === medium.total && /¥[\d,]+/.test(yen),
+      `${medium.total} → ${busy.total}（${yen}）→ undo ${back.total}`,
+    );
+    const fixed = (t) => t.match(/固定 (\S+)/)?.[1];
+    check(
+      "料金：部品ごとの月額が出て、使われ方を多くすると合計が増え、固定のぶんは変わらない",
+      medium.rows >= 4 &&
+        medium.total.startsWith("$") &&
+        medium.total !== large.total &&
+        fixed(medium.split) === fixed(large.split),
+      `ふつう ${medium.total} → 多い ${large.total}（${medium.split}）`,
+    );
+    await page.getByRole("tab", { name: "コード" }).click();
+  }
+
+  // コードのかたまりを押すと、図の部品が選ばれる
+  await page.getByRole("tab", { name: "コード" }).click();
+  await page.locator(".block", { hasText: "Table1:" }).first().click();
+  await sleep(100);
+  const picked = await page.evaluate(() =>
+    window.__hozo.store
+      .getState()
+      .nodes.filter((n) => n.selected)
+      .map((n) => n.id),
+  );
+  check("対応づけ：コードのかたまりを押すと、図の部品が選ばれる", picked.join() === "dynamodb-1");
+
+  // 形式：CDK と Terraform に切り替えられ、選んだ部品の行が光る。CloudFormation に戻せる
+  {
+    const formats = page.locator(".formats");
+    await formats.getByRole("button", { name: "CDK" }).click();
+    await sleep(200);
+    const cdk = await code();
+    const cdkLit = await page.locator(".ln.lit").allInnerTexts();
+    await formats.getByRole("button", { name: "Terraform" }).click();
+    await sleep(200);
+    const tf = await code();
+    const tfLit = await page.locator(".ln.lit").allInnerTexts();
+    if (shotDir) await page.screenshot({ path: `${shotDir}/12-terraform.png` });
+    await formats.getByRole("button", { name: "CFN" }).click();
+    await sleep(200);
+    const back = await code();
+    await page.evaluate(() => localStorage.removeItem("format"));
+    check(
+      "形式：CDK と Terraform に切り替えられ、選んだ部品の行が光り、CloudFormation に戻せる",
+      cdk.includes('new dynamodb.CfnTable(this, "Table1"') &&
+        cdkLit.some((l) => l.includes("dynamodb.CfnTable")) &&
+        tf.includes('resource "awscc_dynamodb_table" "table1"') &&
+        tfLit.some((l) => l.includes("awscc_dynamodb_table")) &&
+        back.includes("Table1:"),
+    );
+  }
+
+  // 持ち出し：コードをコピーでき、形式に合った名前のファイルに保存できる。頭にお知らせが入る
+  {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: URL });
+    await page.getByRole("button", { name: "コードをコピー" }).click();
+    await sleep(100);
+    const said = await page.locator(".code-said").textContent();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    await page.locator(".formats").getByRole("button", { name: "Terraform" }).click();
+    await sleep(200);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "main.tf として保存" }).click(),
+    ]);
+    const saved = await (await download.createReadStream()).toArray();
+    const file = Buffer.concat(saved).toString("utf8");
+    await page.locator(".formats").getByRole("button", { name: "CFN" }).click();
+    await page.evaluate(() => localStorage.removeItem("format"));
+    check(
+      "持ち出し：コードをコピーでき、形式に合った名前で保存でき、頭にお知らせが入る",
+      said === "コピーしました" &&
+        copied.startsWith("# 補ったこと") &&
+        copied.includes("Table1:") &&
+        download.suggestedFilename() === "main.tf" &&
+        file.includes('resource "awscc_dynamodb_table"'),
+      `${download.suggestedFilename()}、${file.split("\n").length} 行`,
+    );
+  }
+
+  // 詳細カード：見出しをつかんで動かせて、開きなおしても同じ場所に出る
+  {
+    await page.locator('.react-flow__node[data-id="dynamodb-1"]').click();
+    const h = await centre(page, ".pane h2");
+    const from = await page.locator(".pane").boundingBox();
+    await page.mouse.move(h.x, h.y);
+    await page.mouse.down();
+    await page.mouse.move(h.x - 300, h.y + 120, { steps: 10 });
+    await page.mouse.up();
+    const to = await page.locator(".pane").boundingBox();
+    await page.reload();
+    await page.waitForSelector(".react-flow__node");
+    await page.locator('.react-flow__node[data-id="dynamodb-1"]').click();
+    const again = await page.locator(".pane").boundingBox();
+    check(
+      "詳細カード：見出しをつかんで動かせて、読みこみなおしても同じ場所に出る",
+      Math.abs(to.x - (from.x - 300)) < 1 &&
+        Math.abs(to.y - (from.y + 120)) < 1 &&
+        Math.abs(again.x - to.x) < 1 &&
+        Math.abs(again.y - to.y) < 1,
+      `${Math.round(from.x)},${Math.round(from.y)} → ${Math.round(again.x)},${Math.round(again.y)}`,
+    );
+    // 右下の角で大きさを変えられて、読みこみなおしても同じ大きさで出る
+    const g = await centre(page, ".pane-grip");
+    await page.mouse.move(g.x, g.y);
+    await page.mouse.down();
+    await page.mouse.move(g.x + 120, g.y + 80, { steps: 10 });
+    await page.mouse.up();
+    const grown = await page.locator(".pane").boundingBox();
+    await page.reload();
+    await page.waitForSelector(".react-flow__node");
+    await page.locator('.react-flow__node[data-id="dynamodb-1"]').click();
+    const kept = await page.locator(".pane").boundingBox();
+    check(
+      "詳細カード：右下の角で大きさを変えられて、読みこみなおしても同じ大きさで出る",
+      Math.abs(grown.width - (again.width + 120)) < 2 &&
+        Math.abs(kept.width - grown.width) < 1 &&
+        Math.abs(kept.height - grown.height) < 1,
+      `${Math.round(again.width)}x${Math.round(again.height)} → ${Math.round(kept.width)}x${Math.round(kept.height)}`,
+    );
+    await page.evaluate(() => {
+      localStorage.removeItem("pane-pos");
+      localStorage.removeItem("pane-size");
+    });
+  }
+
+  // 置き場所：右に置けて、キャンバスはそのぶん縮む。読みこみなおしても右のまま
+  {
+    await page.getByRole("button", { name: "生成結果を右に置く" }).click();
+    await sleep(200);
+    const dock = await page.locator(".dock").boundingBox();
+    const canvas = await page.locator(".canvas").boundingBox();
+    const lines = await page.locator(".code-scroll .ln").count();
+    await page.reload();
+    await page.waitForSelector(".code-scroll .block");
+    const again = await page.locator(".dock").boundingBox();
+    if (shotDir) await page.screenshot({ path: `${shotDir}/11-right.png` });
+    await page.getByRole("button", { name: "生成結果を下に置く" }).click();
+    await sleep(200);
+    const back = await page.locator(".dock").boundingBox();
+    check(
+      "置き場所：生成結果を右に置けて、読みこみなおしても右のまま。下にも戻せる",
+      dock.x > 1000 &&
+        dock.height > 800 &&
+        canvas.x + canvas.width <= dock.x &&
+        lines > 50 &&
+        Math.abs(again.x - dock.x) < 1 &&
+        back.width > 1600,
+      `幅 ${dock.width}px、高さ ${dock.height}px、コード ${lines} 行、キャンバスの右端 ${canvas.x + canvas.width} / ドックの左端 ${dock.x}`,
+    );
+  }
+
+  // 英語：ブラウザが英語なら英語で始まり、ボタンで日本語に切り替えられる
+  {
+    const en = await open(browser, "", "en");
+    await en.waitForSelector(".code-scroll .block");
+    const tray = await en.locator(".tray").textContent();
+    const text = await en.locator(".code-scroll").textContent();
+    await en.locator('.react-flow__node[data-id="s3-1"]').click();
+    const detail = await en.locator(".pane").textContent();
+    const japanese = /[\u3040-\u30ff\u4e00-\u9fff]/;
+    const clean = !japanese.test(
+      tray + text + detail + (await en.locator(".dock-bar").textContent()),
+    );
+    await en.getByRole("button", { name: "日本語にする" }).click();
+    await sleep(200);
+    const back = await en.locator(".tray").textContent();
+    check(
+      "英語：部品の一覧・詳細・コードに日本語が残らず、ボタンで日本語に戻せる",
+      tray.includes("Bucket") &&
+        text.includes("Resources:Parts") &&
+        detail.includes("Versioning") &&
+        clean &&
+        back.includes("バケット"),
+    );
+    if (shotDir) {
+      await en.getByRole("button", { name: "Switch to English" }).click();
+      await sleep(200);
+      await en.screenshot({ path: `${shotDir}/10-english.png` });
+    }
+    await en.close();
+  }
+
+  // 畳む・開く
+  await page.getByRole("button", { name: "生成結果を畳む" }).click();
+  const shut = await page.locator(".dock").boundingBox();
+  check(
+    "ドック：畳むと 1 行になり、行数が見える",
+    shut.height === 36,
+    await page.locator(".dock-count").textContent(),
+  );
+  await page.close();
+
+  // 変換にかかる時間（目標：ドロップからコード反映まで 100ms 以内）
+  for (const [n, format] of [
+    [0, "CFN"],
+    [200, "CFN"],
+    [200, "CDK"],
+    [200, "Terraform"],
+  ]) {
+    const big = await open(browser, n ? `?n=${n}` : "");
+    await big.waitForSelector(".code-scroll .block");
+    if (format !== "CFN") {
+      await big.locator(".formats").getByRole("button", { name: format }).click();
+      await sleep(300);
+    }
+    const hb = await hole(big, "dynamodb-1");
+    const t = await big.evaluate(() => performance.now());
+    await pull(big, "lambda-1", hb.x - 10, hb.y + 6);
+    await big.waitForFunction(() =>
+      document.querySelector(".code-scroll")?.textContent.includes("TABLE_NAME"),
+    );
+    const r = await big.evaluate(() => {
+      const e = window.__hozo.engine;
+      return { last: e.last, lines: document.querySelectorAll(".ln").length };
+    });
+    // 線を足してから、コードの画面が描き直されるまで
+    const paint = await big.evaluate(async () => {
+      const s = window.__hozo.store;
+      const t0 = performance.now();
+      s.getState().setEdges((es) => [
+        ...es,
+        { id: "t", source: "lambda-2", target: "s3-1", type: "cord" },
+      ]);
+      await new Promise((done) => {
+        const tick = () =>
+          document.querySelector(".code-scroll")?.textContent.includes("BUCKET_NAME")
+            ? done()
+            : requestAnimationFrame(tick);
+        tick();
+      });
+      return performance.now() - t0;
+    });
+    if (format !== "CFN") await big.evaluate(() => localStorage.removeItem("format"));
+    check(
+      `反映の速さ：部品 ${6 + n} 個・${format}（コード ${r.lines} 行）`,
+      ci || paint < 100,
+      `変換 ${r.last.toFixed(1)}ms、線を足してから画面に出るまで ${paint.toFixed(1)}ms${ci ? "、CI では判定しない" : ""}`,
+    );
+    void t;
+    await big.close();
+  }
+}
+
+async function files(browser) {
+  const page = await open(browser);
+  const count = () => page.evaluate(() => window.__hozo.store.getState().nodes.length);
+  const first = await count();
+
+  // 部品を足すと、読みこみなおしても残る
+  await page.locator(".tray-item", { hasText: "SQS" }).first().click();
+  await sleep(600);
+  const added = await count();
+  await page.reload();
+  await page.waitForSelector(".react-flow__node");
+  const kept = await count();
+  check(
+    "図：部品を足すと、読みこみなおしても残る",
+    added === first + 1 && kept === added,
+    `${first} → ${kept} 個`,
+  );
+
+  // ファイルに保存し、新しい図にしてから開くと、元に戻る。新しい図は undo で戻せる
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "図をファイルに保存" }).click(),
+  ]);
+  const path = await download.path();
+  await page.getByRole("button", { name: "新しい図" }).click();
+  await sleep(200);
+  const empty = await count();
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await sleep(200);
+  const undone = await count();
+  await page.getByRole("button", { name: "新しい図" }).click();
+  await page.locator('input[type="file"]').setInputFiles(path);
+  await sleep(500);
+  const opened = await count();
+  const code = await page.locator(".code-scroll").textContent();
+  // 図でないファイルは、理由を出して開かない
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "x.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"hello": 1}'),
+  });
+  await sleep(200);
+  const refused = await page.locator(".toast").textContent();
+  check(
+    "図：ファイルに保存して開きなおせる。新しい図は undo で戻せ、図でないファイルは理由つきで断る",
+    download.suggestedFilename() === "diagram.json" &&
+      empty === 0 &&
+      undone === added &&
+      opened === added &&
+      code.includes("Queue") &&
+      refused.includes("図のファイルではありません") &&
+      (await count()) === added,
+    `空 ${empty} 個 → undo ${undone} 個 → 開く ${opened} 個 / ${refused}`,
+  );
+  await page.close();
+}
+
+async function record(page, moveTo, label) {
+  await page.evaluate(() => window.__hozo.perf.start());
+  const t0 = Date.now();
+  while (Date.now() - t0 < 5000) await moveTo((Date.now() - t0) / 1000);
+  const r = await page.evaluate(() => window.__hozo.perf.stop());
+  await page.mouse.up();
+  console.log(
+    `${label}: 平均 ${r.fps.toFixed(1)} fps / 95% ${r.p95Ms.toFixed(1)}ms / 99% ${r.p99Ms.toFixed(1)}ms / 最長 ${r.maxMs.toFixed(1)}ms / コマ落ち ${r.dropped} 回（${r.frames} コマ中）`,
+  );
+  if (r.fps < 59 || r.dropped > 0) failed++;
+}
+
+/** 5 秒ずつ、(1) 線を引き回す (2) 線のついた部品を引き回す、の 2 通りでフレームの間隔を記録する。 */
+async function fps(browser, extra, slow = 1) {
+  const page = await open(browser, extra ? `?n=${extra}` : "");
+  if (slow > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+  }
+  const tag = `部品 ${String(6 + extra).padStart(3)} 個${slow > 1 ? `・CPU 1/${slow}` : ""}`;
+  const h = await hole(page, "dynamodb-1");
+
+  // (1) 穴の前を中心に、吸着の内と外を行き来する
+  const p = await peg(page, "lambda-1");
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await record(
+    page,
+    (t) => page.mouse.move(h.x - 40 + Math.cos(t * 2.4) * 110, h.y + Math.sin(t * 3.1) * 90),
+    `${tag}・線を引く  `,
+  );
+
+  // (2) 線をつないでから、その部品をつかんで動かす
+  await pull(page, "lambda-1", h.x, h.y);
+  const a = await rect(page, "lambda-1");
+  await page.mouse.move(a.x + 100, a.y + 14);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 105, a.y + 19);
+  await record(
+    page,
+    (t) =>
+      page.mouse.move(a.x + 100 + Math.cos(t * 2.4) * 130, a.y + 150 + Math.sin(t * 3.1) * 120),
+    `${tag}・部品を動かす`,
+  );
+  await page.close();
+}
+
+// 計測は画面なし（ヘッドレス）の Chrome で行う
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  if (!process.argv.includes("--fps-only")) {
+    console.log("— 動作の確認 —");
+    await behaviour(browser);
+    console.log("— 図からコードへ —");
+    await codegen(browser);
+    console.log("— 図のファイル —");
+    await files(browser);
+  }
+  if (!ci) {
+    console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
+    for (const n of [0, 60, 200]) await fps(browser, n);
+    await fps(browser, 200, 4);
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

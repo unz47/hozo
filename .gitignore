@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+.env
+.env.*
+
+# 生成物の検証で出るもの
+cdk.out/
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Rust のビルドと、WASM にした生成物
+target/
+apps/web/src/engine-pkg/

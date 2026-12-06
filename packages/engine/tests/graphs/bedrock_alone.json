@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    {"id": "bedrock-1", "kind": "bedrock", "title": "Bedrock", "props": {"model": ""}}
+  ],
+  "edges": []
+}

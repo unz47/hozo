@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "送信", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "受信", "props": {"runtime": "python3.13"}},
+    {"id": "ses-1", "kind": "ses", "title": "SES", "props": {"domain": "mail.hozo.test"}},
+    {"id": "ses-2", "kind": "ses", "title": "問い合わせ", "props": {"domain": "example.com"}},
+    {"id": "s3-1", "kind": "s3", "title": "メールの保管", "props": {"block": true}},
+    {"id": "sns-1", "kind": "sns", "title": "SNS"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "ses-1"},
+    {"id": "e2", "source": "ses-1", "target": "s3-1"},
+    {"id": "e3", "source": "ses-1", "target": "sns-1"},
+    {"id": "e4", "source": "ses-1", "target": "lambda-2"},
+    {"id": "e5", "source": "ses-2", "target": "lambda-1"},
+    {"id": "e6", "source": "lambda-2", "target": "ses-1"}
+  ]
+}

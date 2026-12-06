@@ -1,0 +1,30 @@
+{
+  "name": "web",
+  "private": true,
+  "license": "Apache-2.0",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "engine": "sh ../../packages/engine/build.sh",
+    "dev": "pnpm engine && vite",
+    "build": "pnpm engine && tsc --noEmit && vite build && node scripts/licenses.mjs",
+    "preview": "vite preview --port 4173 --strictPort",
+    "check": "biome check .",
+    "measure": "node scripts/measure.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "13.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@playwright/test": "1.65.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

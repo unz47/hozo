@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "Lambda", "props": {"runtime": "nodejs22.x", "memory": "128", "timeout": "3"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "DynamoDB", "props": {"pk": "id"}}
+  ],
+  "edges": [{"id": "lambda-1>dynamodb-1", "source": "lambda-1", "target": "dynamodb-1"}]
+}

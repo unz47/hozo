@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {"id": "user-1", "kind": "user", "title": "ユーザー"},
+    {"id": "apprunner-1", "kind": "apprunner", "title": "受付", "props": {"cpu": "1 vCPU", "memory": "512"}},
+    {"id": "apprunner-2", "kind": "apprunner", "title": "管理", "props": {"cpu": "2 vCPU", "memory": "8192"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "orderId"}},
+    {"id": "dynamodb-2", "kind": "dynamodb", "title": "users", "props": {}},
+    {"id": "s3-1", "kind": "s3", "title": "S3", "props": {"block": true}},
+    {"id": "sqs-1", "kind": "sqs", "title": "SQS", "props": {"visibility": "30"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "集計", "props": {"runtime": "nodejs22.x"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "user-1", "target": "apprunner-1"},
+    {"id": "e2", "source": "apprunner-1", "target": "dynamodb-1"},
+    {"id": "e3", "source": "apprunner-1", "target": "dynamodb-2", "access": "read"},
+    {"id": "e4", "source": "apprunner-1", "target": "s3-1", "access": "write"},
+    {"id": "e5", "source": "apprunner-1", "target": "sqs-1"},
+    {"id": "e6", "source": "apprunner-2", "target": "s3-1", "access": "read"},
+    {"id": "e7", "source": "sqs-1", "target": "lambda-1"},
+    {"id": "e8", "source": "lambda-1", "target": "dynamodb-1"}
+  ]
+}

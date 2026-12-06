@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "受付", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "集計", "props": {"runtime": "python3.13"}},
+    {"id": "lambda-3", "kind": "lambda", "title": "監視", "props": {"runtime": "nodejs22.x"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "orderId"}},
+    {"id": "kinesis-1", "kind": "kinesis", "title": "クリック", "props": {"mode": "オンデマンド"}},
+    {"id": "kinesis-2", "kind": "kinesis", "title": "変更", "props": {"mode": "プロビジョンド"}},
+    {"id": "kinesis-3", "kind": "kinesis", "title": "予備"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "kinesis-1", "access": "write"},
+    {"id": "e2", "source": "lambda-3", "target": "kinesis-1", "access": "read"},
+    {"id": "e3", "source": "kinesis-1", "target": "lambda-2"},
+    {"id": "e4", "source": "dynamodb-1", "target": "kinesis-2"},
+    {"id": "e5", "source": "dynamodb-1", "target": "lambda-2"},
+    {"id": "e6", "source": "dynamodb-1", "target": "kinesis-3"},
+    {"id": "e7", "source": "lambda-3", "target": "kinesis-2"}
+  ]
+}

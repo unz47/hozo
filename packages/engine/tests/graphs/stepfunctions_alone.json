@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    {"id": "stepfunctions-1", "kind": "stepfunctions", "title": "Step Functions", "props": {"type": "標準"}}
+  ],
+  "edges": []
+}

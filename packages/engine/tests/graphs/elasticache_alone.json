@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "elasticache-1", "kind": "elasticache", "title": "セッション", "parent": "subnet-1", "props": {"engine": "Valkey", "class": "cache.t4g.micro"}},
+    {"id": "elasticache-2", "kind": "elasticache", "title": "ランキング", "parent": "subnet-1", "props": {"engine": "Redis OSS", "class": "cache.t4g.small"}},
+    {"id": "elasticache-3", "kind": "elasticache", "title": "ページ", "parent": "subnet-1", "props": {"engine": "Memcached", "class": "cache.t4g.micro"}}
+  ],
+  "edges": []
+}

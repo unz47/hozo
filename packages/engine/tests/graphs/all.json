@@ -1,0 +1,28 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "VPC"},
+    {"id": "user-1", "kind": "user", "title": "ユーザー"},
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "props": {"runtime": "nodejs22.x", "memory": "256", "timeout": "60"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "集計", "props": {"runtime": "python3.13", "memory": "128", "timeout": "3"}},
+    {"id": "lambda-3", "kind": "lambda", "title": "変換", "props": {"runtime": "java21"}, "parent": "vpc-1"},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "orderId", "billing": "オンデマンド"}},
+    {"id": "dynamodb-2", "kind": "dynamodb", "title": "DynamoDB", "props": {"billing": "プロビジョンド"}},
+    {"id": "s3-1", "kind": "s3", "title": "S3", "props": {"versioning": true, "block": true}},
+    {"id": "sqs-1", "kind": "sqs", "title": "SQS", "props": {"fifo": false, "visibility": "30"}},
+    {"id": "sqs-2", "kind": "sqs", "title": "通知", "props": {"visibility": "30"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "dynamodb-1"},
+    {"id": "e2", "source": "lambda-1", "target": "dynamodb-2", "access": "read"},
+    {"id": "e3", "source": "lambda-1", "target": "s3-1", "access": "write"},
+    {"id": "e4", "source": "lambda-1", "target": "sqs-1"},
+    {"id": "e5", "source": "lambda-1", "target": "lambda-2"},
+    {"id": "e6", "source": "sqs-1", "target": "lambda-1"},
+    {"id": "e7", "source": "dynamodb-1", "target": "lambda-2"},
+    {"id": "e8", "source": "s3-1", "target": "lambda-1"},
+    {"id": "e9", "source": "s3-1", "target": "sqs-2"},
+    {"id": "e10", "source": "lambda-2", "target": "lambda-1"},
+    {"id": "e11", "source": "s3-1", "target": "lambda-3"},
+    {"id": "e12", "source": "user-1", "target": "lambda-1"}
+  ]
+}

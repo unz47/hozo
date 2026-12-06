@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    {"id": "appsync-1", "kind": "appsync", "title": "AppSync", "props": {"auth": "API キー"}},
+    {"id": "appsync-2", "kind": "appsync", "title": "社内", "props": {"auth": "IAM"}},
+    {"id": "appsync-3", "kind": "appsync", "title": "会員", "props": {"auth": "Cognito"}}
+  ],
+  "edges": []
+}

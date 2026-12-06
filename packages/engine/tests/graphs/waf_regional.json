@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"id": "waf-1", "kind": "waf", "title": "WAF", "props": {"managed": true}},
+    {"id": "appsync-1", "kind": "appsync", "title": "GraphQL"},
+    {"id": "cloudfront-1", "kind": "cloudfront", "title": "つないでいない CDN"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "waf-1", "target": "appsync-1"},
+    {"id": "e2", "source": "waf-1", "target": "cloudfront-1"}
+  ]
+}

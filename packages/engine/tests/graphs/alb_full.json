@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "公開 A", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "パブリック"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "公開 B", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "パブリック"}},
+    {"id": "subnet-3", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.2.0/24", "scope": "プライベート"}},
+    {"id": "subnet-4", "kind": "subnet", "title": "内部 B", "parent": "vpc-1", "props": {"cidr": "10.0.3.0/24", "scope": "プライベート"}},
+    {"id": "natgw-1", "kind": "natgw", "title": "出口", "parent": "subnet-1"},
+    {"id": "route53-1", "kind": "route53", "title": "ドメイン", "props": {"domain": "example.com"}},
+    {"id": "waf-1", "kind": "waf", "title": "防御", "props": {"managed": true}},
+    {"id": "cloudfront-1", "kind": "cloudfront", "title": "配信", "props": {"https": true, "price": "すべて"}},
+    {"id": "alb-1", "kind": "alb", "title": "入口", "parent": "subnet-1", "props": {"scheme": "インターネット向け"}},
+    {"id": "ecs-1", "kind": "ecs", "title": "受付", "parent": "subnet-3", "props": {"cpu": "0.5 vCPU", "memory": "1024", "count": "2"}},
+    {"id": "ec2-1", "kind": "ec2", "title": "管理", "parent": "subnet-4", "props": {"class": "t4g.micro", "count": "2"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "通知", "props": {"runtime": "nodejs22.x"}},
+    {"id": "cognito-1", "kind": "cognito", "title": "会員"},
+    {"id": "user-1", "kind": "user", "title": "利用者"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "alb-1", "target": "ecs-1"},
+    {"id": "e2", "source": "alb-1", "target": "ec2-1"},
+    {"id": "e3", "source": "alb-1", "target": "lambda-1"},
+    {"id": "e4", "source": "alb-1", "target": "cognito-1"},
+    {"id": "e5", "source": "route53-1", "target": "alb-1"},
+    {"id": "e6", "source": "waf-1", "target": "alb-1"},
+    {"id": "e7", "source": "cloudfront-1", "target": "alb-1"},
+    {"id": "e8", "source": "user-1", "target": "alb-1"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {"id": "user-1", "kind": "user", "title": "ユーザー"},
+    {"id": "appsync-1", "kind": "appsync", "title": "会員", "props": {"auth": "Cognito"}},
+    {"id": "appsync-2", "kind": "appsync", "title": "社内", "props": {"auth": "IAM"}},
+    {"id": "cognito-1", "kind": "cognito", "title": "Cognito"},
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "props": {"runtime": "nodejs22.x"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "id"}},
+    {"id": "dynamodb-2", "kind": "dynamodb", "title": "items", "props": {"pk": "id"}},
+    {"id": "rds-1", "kind": "rds", "title": "RDS"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "user-1", "target": "appsync-1"},
+    {"id": "e2", "source": "appsync-1", "target": "cognito-1"},
+    {"id": "e3", "source": "appsync-1", "target": "lambda-1"},
+    {"id": "e4", "source": "appsync-1", "target": "dynamodb-1"},
+    {"id": "e5", "source": "appsync-1", "target": "dynamodb-2", "access": "read"},
+    {"id": "e6", "source": "appsync-1", "target": "rds-1"},
+    {"id": "e7", "source": "appsync-2", "target": "cognito-1"},
+    {"id": "e8", "source": "appsync-2", "target": "dynamodb-1", "access": "write"}
+  ]
+}

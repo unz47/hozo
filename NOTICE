@@ -1,0 +1,15 @@
+Hozo
+Copyright 2026 unz47
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository also contains material that is not covered by the Apache
+License:
+
+- apps/web/src/aws-icons/: AWS Architecture Icons, unmodified.
+  (c) Amazon Web Services, Inc. or its affiliates. See the NOTICE.md in that
+  folder.
+- apps/web/src/icons.tsx: some icon shapes are based on Lucide (ISC License;
+  a few of them come from Feather, MIT License).
+
+The full texts of these licenses are in THIRD_PARTY_NOTICES.md.

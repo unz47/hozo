@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "eventbridge-1", "kind": "eventbridge", "title": "EventBridge", "props": {"kind": "イベント"}},
+    {"id": "eventbridge-2", "kind": "eventbridge", "title": "毎朝", "props": {"kind": "スケジュール"}}
+  ],
+  "edges": []
+}

@@ -1,0 +1,64 @@
+# Hozo
+
+**Infrastructure that clicks.** Build AWS infrastructure by snapping parts together like a puzzle,
+and get CloudFormation, CDK (TypeScript) and Terraform out of it.
+
+- **The diagram is the source.** Drop parts on the canvas, draw lines between them, and put them
+  inside VPC and subnet boxes. IAM policies, event wiring and network rules follow from the lines.
+- **Three outputs.** CloudFormation (YAML), CDK (TypeScript, L1 constructs) and Terraform (awscc
+  provider, with the aws provider for a few resource types). Every push checks the output with
+  cfn-lint, `cdk synth` and `terraform validate` on about 2,200 generated diagrams.
+- **Risks show up as you build.** Public buckets, `0.0.0.0/0` and similar problems turn red right
+  away, each with the reason and a way to fix it. For a deeper scan, the app shows how to run
+  [Checkov](https://www.checkov.io/) on the exported code.
+- **Rough monthly cost**, from the AWS public price list.
+- 29 parts so far: Route 53, CloudFront, API Gateway, AppSync, ALB, Lambda, ECS, EC2, App Runner,
+  Step Functions, DynamoDB, S3, RDS, ElastiCache, OpenSearch, EFS, SQS, SNS, EventBridge, Kinesis,
+  Data Firehose, SES, WAF, Cognito, Secrets Manager, Bedrock, VPC, subnet and NAT gateway, plus
+  users, devices, outside services and notes.
+- Japanese and English UI. Unlimited undo. Diagrams are saved in your browser or as files.
+
+Hozo only writes code. It never deploys anything and never talks to your AWS account. Review the
+generated code before you deploy it yourself.
+
+## Status
+
+Early. The editor works end to end, but the generated code and the saved diagram format may
+still change.
+
+## Run it locally
+
+You need Rust (stable) with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130,
+Node.js 24 and pnpm 10.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+cd apps/web
+pnpm install
+pnpm dev      # builds the engine to WASM, then starts Vite
+```
+
+Other commands in `apps/web`: `pnpm check` (Biome), `pnpm build`, `pnpm measure` (frame rate and
+behaviour checks in headless Chrome).
+
+The engine has its own tests: `cd packages/engine && cargo test`. The checks against cfn-lint,
+CDK and Terraform are heavy and run in CI (`.github/workflows/ci.yml`); see
+`packages/engine/tests/support/formats.rs` to run them yourself.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `apps/web/` | The editor: TypeScript, React, [React Flow](https://reactflow.dev), Vite |
+| `packages/engine/` | Diagram → code, risk checks and cost estimate, in Rust. Runs in the browser as WASM |
+| `docs/decisions.md` | Design decisions and the options we turned down (Japanese) |
+| `AGENTS.md` | The spec, written for the people and coding agents working on it (Japanese) |
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The AWS Architecture Icons in `apps/web/src/aws-icons/` belong to Amazon Web Services and are not
+covered by the Apache License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project
+is not affiliated with, sponsored or endorsed by Amazon Web Services.

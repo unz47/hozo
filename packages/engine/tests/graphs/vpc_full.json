@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "公開 A", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "パブリック"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "subnet-3", "kind": "subnet", "title": "内部 B", "parent": "vpc-1", "props": {"cidr": "10.0.2.0/24", "scope": "プライベート"}},
+    {"id": "natgw-1", "kind": "natgw", "title": "出口", "parent": "subnet-1"},
+    {"id": "lambda-1", "kind": "lambda", "title": "注文", "parent": "subnet-2", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "集計", "props": {"runtime": "python3.13"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "id", "billing": "オンデマンド"}},
+    {"id": "external-1", "kind": "external", "title": "決済"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "dynamodb-1"},
+    {"id": "e2", "source": "lambda-2", "target": "lambda-1"},
+    {"id": "e3", "source": "natgw-1", "target": "external-1"},
+    {"id": "e4", "source": "lambda-1", "target": "external-1"}
+  ]
+}

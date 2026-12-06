@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "受付", "props": {"runtime": "nodejs22.x"}},
+    {"id": "firehose-1", "kind": "firehose", "title": "ログ配送", "props": {"buffer": "60"}},
+    {"id": "s3-1", "kind": "s3", "title": "保管", "props": {"block": true}},
+    {"id": "s3-2", "kind": "s3", "title": "控え", "props": {"block": true}},
+    {"id": "opensearch-1", "kind": "opensearch", "title": "検索"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "firehose-1"},
+    {"id": "e2", "source": "firehose-1", "target": "s3-1"},
+    {"id": "e3", "source": "firehose-1", "target": "s3-2"},
+    {"id": "e4", "source": "firehose-1", "target": "opensearch-1"}
+  ]
+}

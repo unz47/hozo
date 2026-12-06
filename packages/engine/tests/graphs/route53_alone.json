@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    {"id": "route53-1", "kind": "route53", "title": "Route 53", "props": {"domain": "hozo.example"}},
+    {"id": "route53-2", "kind": "route53", "title": "空のゾーン", "props": {"domain": " "}},
+    {"id": "apigw-1", "kind": "apigw", "title": "API"}
+  ],
+  "edges": [{"id": "e1", "source": "route53-2", "target": "apigw-1"}]
+}

@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"id": "cognito-1", "kind": "cognito", "title": "Cognito", "props": {"signin": "ユーザー名", "mfa": true}},
+    {"id": "lambda-1", "kind": "lambda", "title": "歓迎メール", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "記録", "props": {"runtime": "nodejs22.x"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "cognito-1", "target": "lambda-1"},
+    {"id": "e2", "source": "cognito-1", "target": "lambda-2"}
+  ]
+}

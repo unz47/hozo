@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {"id": "user-1", "kind": "user", "title": "ユーザー"},
+    {"id": "route53-1", "kind": "route53", "title": "Route 53", "props": {"domain": "Hozo.Example."}},
+    {"id": "waf-1", "kind": "waf", "title": "WAF", "props": {"managed": true}},
+    {"id": "cloudfront-1", "kind": "cloudfront", "title": "CDN", "props": {"https": true, "price": "北米・欧州・アジア"}},
+    {"id": "apigw-1", "kind": "apigw", "title": "API"},
+    {"id": "s3-1", "kind": "s3", "title": "サイト", "props": {"block": true}},
+    {"id": "alb-1", "kind": "alb", "title": "ALB"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "user-1", "target": "route53-1"},
+    {"id": "e2", "source": "route53-1", "target": "cloudfront-1"},
+    {"id": "e3", "source": "waf-1", "target": "cloudfront-1"},
+    {"id": "e4", "source": "cloudfront-1", "target": "apigw-1"},
+    {"id": "e5", "source": "cloudfront-1", "target": "s3-1"},
+    {"id": "e6", "source": "cloudfront-1", "target": "alb-1"},
+    {"id": "e7", "source": "route53-1", "target": "apigw-1"},
+    {"id": "e8", "source": "waf-1", "target": "apigw-1"},
+    {"id": "e9", "source": "waf-1", "target": "alb-1"}
+  ]
+}

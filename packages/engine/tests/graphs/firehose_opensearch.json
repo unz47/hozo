@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 B", "parent": "vpc-1", "props": {"cidr": "10.0.2.0/24", "scope": "プライベート"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "受付", "props": {"runtime": "nodejs22.x"}},
+    {"id": "firehose-1", "kind": "firehose", "title": "ログ配送", "props": {"buffer": "60"}},
+    {"id": "s3-1", "kind": "s3", "title": "保管", "props": {"block": true}},
+    {"id": "opensearch-1", "kind": "opensearch", "title": "検索", "parent": "subnet-1", "props": {"class": "t3.small.search", "count": "2"}},
+    {"id": "opensearch-2", "kind": "opensearch", "title": "予備", "parent": "subnet-2", "props": {"class": "t3.small.search", "count": "1"}},
+    {"id": "firehose-2", "kind": "firehose", "title": "S3 なし", "props": {"buffer": "300"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "firehose-1"},
+    {"id": "e2", "source": "firehose-1", "target": "opensearch-1"},
+    {"id": "e3", "source": "firehose-1", "target": "s3-1"},
+    {"id": "e4", "source": "firehose-1", "target": "opensearch-2"},
+    {"id": "e5", "source": "firehose-2", "target": "opensearch-1"}
+  ]
+}

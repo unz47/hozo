@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "waf-1", "kind": "waf", "title": "WAF", "props": {"managed": true}},
+    {"id": "waf-2", "kind": "waf", "title": "空の WAF", "props": {"managed": false}}
+  ],
+  "edges": []
+}

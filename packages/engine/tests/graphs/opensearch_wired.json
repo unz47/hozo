@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 B", "parent": "vpc-1", "props": {"cidr": "10.0.2.0/24", "scope": "プライベート"}},
+    {"id": "opensearch-1", "kind": "opensearch", "title": "検索", "parent": "subnet-1", "props": {"class": "r6g.large.search", "count": "2"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "取りこみ", "parent": "subnet-1", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-2", "kind": "lambda", "title": "検索 API", "parent": "subnet-2", "props": {"runtime": "nodejs22.x"}},
+    {"id": "lambda-3", "kind": "lambda", "title": "外", "props": {"runtime": "nodejs22.x"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "opensearch-1", "access": "write"},
+    {"id": "e2", "source": "lambda-2", "target": "opensearch-1", "access": "read"},
+    {"id": "e3", "source": "lambda-3", "target": "opensearch-1"}
+  ]
+}

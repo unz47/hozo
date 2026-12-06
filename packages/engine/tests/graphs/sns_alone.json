@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "sns-1", "kind": "sns", "title": "SNS", "props": {"fifo": false}},
+    {"id": "sns-2", "kind": "sns", "title": "順番どおり", "props": {"fifo": true}}
+  ],
+  "edges": []
+}

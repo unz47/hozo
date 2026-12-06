@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    {"id": "cloudfront-1", "kind": "cloudfront", "title": "CDN", "props": {"https": true, "price": "北米・欧州"}},
+    {"id": "s3-1", "kind": "s3", "title": "サイト", "props": {"block": true}}
+  ],
+  "edges": [{"id": "e1", "source": "cloudfront-1", "target": "s3-1"}]
+}

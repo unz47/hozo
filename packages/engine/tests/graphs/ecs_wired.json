@@ -1,0 +1,40 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "公開 A", "parent": "vpc-1", "props": {"cidr": "10.0.0.0/24", "scope": "パブリック"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "natgw-1", "kind": "natgw", "title": "出口", "parent": "subnet-1"},
+    {"id": "ecs-1", "kind": "ecs", "title": "受付", "parent": "subnet-2", "props": {"cpu": "0.25 vCPU", "memory": "512", "count": "1"}},
+    {"id": "dynamodb-1", "kind": "dynamodb", "title": "orders", "props": {"pk": "id"}},
+    {"id": "s3-1", "kind": "s3", "title": "保管", "props": {"block": true}},
+    {"id": "sqs-1", "kind": "sqs", "title": "待ち行列", "props": {"visibility": "30"}},
+    {"id": "sns-1", "kind": "sns", "title": "通知"},
+    {"id": "eventbridge-1", "kind": "eventbridge", "title": "バス", "props": {"kind": "イベント"}},
+    {"id": "kinesis-1", "kind": "kinesis", "title": "流れ"},
+    {"id": "firehose-1", "kind": "firehose", "title": "ログ配送", "props": {"buffer": "60"}},
+    {"id": "ses-1", "kind": "ses", "title": "メール", "props": {"domain": "mail.example.com"}},
+    {"id": "stepfunctions-1", "kind": "stepfunctions", "title": "手順", "props": {"type": "標準"}},
+    {"id": "secrets-1", "kind": "secrets", "title": "API の鍵", "props": {"rotate": false}},
+    {"id": "bedrock-1", "kind": "bedrock", "title": "モデル", "props": {"model": "amazon.nova-lite-v1:0"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "集計", "props": {"runtime": "nodejs22.x"}},
+    {"id": "stepfunctions-2", "kind": "stepfunctions", "title": "夜間の処理", "props": {"type": "標準"}},
+    {"id": "stepfunctions-3", "kind": "stepfunctions", "title": "すぐの処理", "props": {"type": "高速"}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "ecs-1", "target": "dynamodb-1"},
+    {"id": "e2", "source": "ecs-1", "target": "s3-1"},
+    {"id": "e3", "source": "ecs-1", "target": "sqs-1"},
+    {"id": "e4", "source": "ecs-1", "target": "sns-1"},
+    {"id": "e5", "source": "ecs-1", "target": "eventbridge-1"},
+    {"id": "e6", "source": "ecs-1", "target": "kinesis-1"},
+    {"id": "e7", "source": "ecs-1", "target": "firehose-1"},
+    {"id": "e8", "source": "ecs-1", "target": "ses-1"},
+    {"id": "e9", "source": "ecs-1", "target": "stepfunctions-1"},
+    {"id": "e10", "source": "ecs-1", "target": "secrets-1"},
+    {"id": "e11", "source": "ecs-1", "target": "bedrock-1"},
+    {"id": "e12", "source": "ecs-1", "target": "lambda-1"},
+    {"id": "e20", "source": "firehose-1", "target": "s3-1"},
+    {"id": "e21", "source": "stepfunctions-2", "target": "ecs-1"},
+    {"id": "e22", "source": "stepfunctions-3", "target": "ecs-1"}
+  ]
+}

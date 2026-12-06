@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    {"id": "lambda-1", "kind": "lambda", "title": "回答", "props": {"runtime": "nodejs22.x", "memory": "128", "timeout": "3"}},
+    {"id": "bedrock-1", "kind": "bedrock", "title": "モデル", "props": {"model": "amazon.nova-lite-v1:0"}},
+    {"id": "bedrock-2", "kind": "bedrock", "title": "プロファイル", "props": {"model": " us.amazon.nova-lite-v1:0 "}},
+    {"id": "bedrock-3", "kind": "bedrock", "title": "ARN", "props": {"model": "arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/abcdefghijkl"}},
+    {"id": "bedrock-4", "kind": "bedrock", "title": "空", "props": {"model": ""}},
+    {"id": "bedrock-5", "kind": "bedrock", "title": "文字", "props": {"model": "${AWS::AccountId} nova"}},
+    {"id": "bedrock-6", "kind": "bedrock", "title": "線なし", "props": {"model": ""}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "lambda-1", "target": "bedrock-1"},
+    {"id": "e2", "source": "lambda-1", "target": "bedrock-2"},
+    {"id": "e3", "source": "lambda-1", "target": "bedrock-3"},
+    {"id": "e4", "source": "lambda-1", "target": "bedrock-4"},
+    {"id": "e5", "source": "lambda-1", "target": "bedrock-5"}
+  ]
+}

@@ -1,0 +1,1584 @@
+/* 色・角丸・影・動きは Aurora Design System（Frost）のトークンを使う。値は frost-tokens.css にある。
+   危険の色（--aurora-color-status-danger-*）は危険の表示専用なので、この試作では使わない。 */
+:root {
+  --accent: var(--aurora-color-accent-default);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-faint: color-mix(in srgb, var(--accent) 7%, transparent);
+  --glass: color-mix(in srgb, var(--aurora-color-bg-surface) 74%, transparent);
+  --hover: color-mix(
+    in srgb,
+    var(--aurora-color-text-primary) calc(var(--aurora-opacity-hover-overlay) * 100%),
+    transparent
+  );
+  /* Aurora の等幅の並びに、入っていることの多い書体を足す（Geist Mono は未導入） */
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fast: var(--aurora-motion-duration-fast) var(--aurora-motion-easing-standard);
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font-family: var(--aurora-font-family-sans);
+  font-size: var(--aurora-text-body-sm-size);
+  line-height: var(--aurora-text-body-sm-line-height);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 浮いたパネル（すりガラス） */
+.bar,
+.tray,
+.pane,
+.toast {
+  background: var(--glass);
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-surface);
+  box-shadow: var(--aurora-shadow-elevation-2);
+  backdrop-filter: blur(var(--aurora-effect-frost-blur))
+    saturate(var(--aurora-effect-frost-saturate));
+}
+.bar,
+.tray,
+.pane {
+  position: absolute;
+  z-index: 10;
+}
+
+/* 上の帯 */
+.bar {
+  top: var(--aurora-space-sm);
+  left: var(--aurora-space-sm);
+  right: var(--aurora-space-sm);
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-sm);
+  padding: 0 var(--aurora-space-xs) 0 var(--aurora-space-md);
+}
+.bar h1 {
+  margin: 0;
+  font-size: var(--aurora-text-body-size);
+  font-weight: var(--aurora-font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+.badge {
+  padding: 1px var(--aurora-space-xs);
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-full);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.bar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-2xs);
+}
+.bar-actions button {
+  height: var(--aurora-control-height-sm);
+  width: var(--aurora-control-height-sm);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aurora-radius-control);
+  background: none;
+  font-size: var(--aurora-text-label-size);
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-secondary);
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+.bar-actions button.lang {
+  font-size: var(--aurora-text-caption-size);
+  letter-spacing: 0.04em;
+}
+.bar-actions button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--aurora-color-text-primary);
+}
+.bar-actions button:disabled {
+  opacity: var(--aurora-opacity-disabled);
+  cursor: default;
+}
+.bar-actions button:focus-visible,
+.tray-item:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 2px;
+}
+.sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--aurora-space-2xs);
+  background: var(--aurora-color-border-default);
+}
+
+/* 左：部品 / 右：構成 */
+.tray,
+.pane {
+  top: 72px;
+  max-height: calc(100% - 84px - var(--dock-h, 0px) - var(--aurora-space-sm));
+  padding: var(--aurora-space-sm);
+  overflow: auto;
+}
+.tray {
+  left: var(--aurora-space-sm);
+  width: 216px;
+  padding-block: var(--aurora-space-xs);
+}
+.tray h2 {
+  padding: 0;
+}
+.tray-group {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  border: 0;
+  border-radius: var(--aurora-radius-control);
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+}
+.tray-group:hover {
+  background: var(--hover);
+  color: var(--aurora-color-text-primary);
+}
+.tray-group:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: -2px;
+}
+.tray-group small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.tray section {
+  display: flex;
+  flex-direction: column;
+}
+.tray section + section {
+  margin-top: var(--aurora-space-2xs);
+}
+.tray-item {
+  width: 100%;
+}
+.pane {
+  right: calc(var(--dock-w, 0px) + var(--aurora-space-sm));
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--aurora-space-sm);
+  overflow: auto;
+}
+/* 右下の角：つかんで大きさを変える */
+.pane-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 55%,
+    var(--aurora-color-border-strong) 55% 62%,
+    transparent 62% 72%,
+    var(--aurora-color-border-strong) 72% 79%,
+    transparent 79%
+  );
+  opacity: 0.6;
+  transition: opacity var(--fast);
+}
+.pane:hover .pane-grip {
+  opacity: 1;
+}
+
+/* 選んだ部品の詳細 */
+.pane .inspector h2 {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--aurora-text-label-size);
+  letter-spacing: 0;
+  color: var(--aurora-color-text-primary);
+}
+.field {
+  display: grid;
+  grid-template-columns: 28px 92px 1fr;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 var(--aurora-space-xs);
+  color: var(--aurora-color-text-secondary);
+}
+.field-head {
+  min-height: 24px;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.field input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+/* 値のオン・オフはスイッチにする（左の「部品に表示」のチェックと見分けるため） */
+.field input.field-toggle {
+  justify-self: start;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--aurora-color-border-strong);
+  border-radius: var(--aurora-radius-full);
+  background: var(--aurora-color-bg-sunken, var(--hover));
+  cursor: pointer;
+  transition:
+    background var(--fast),
+    border-color var(--fast);
+}
+.field input.field-toggle::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--aurora-color-text-secondary);
+  transition:
+    translate var(--fast),
+    background var(--fast);
+}
+.field input.field-toggle:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.field input.field-toggle:checked::before {
+  translate: 14px 0;
+  background: var(--aurora-color-bg-base);
+}
+.field input.field-toggle:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-toggle,
+  .field-toggle::before {
+    transition: none;
+  }
+}
+.field-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.field-input small {
+  flex: none;
+  color: var(--aurora-color-text-muted);
+}
+.field select,
+.field-input input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--aurora-space-xs);
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+  font-size: var(--aurora-text-caption-size);
+}
+.field select:focus-visible,
+.field input:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 1px;
+}
+.tray h2,
+.pane h2,
+.pane h3 {
+  margin: 0;
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-medium);
+  letter-spacing: 0.04em;
+  color: var(--aurora-color-text-muted);
+}
+.pane h3 {
+  margin-top: var(--aurora-space-xs);
+}
+.tray-item {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-xs);
+  padding: 5px var(--aurora-space-xs);
+  border: 0;
+  border-radius: var(--aurora-radius-control);
+  background: none;
+  text-align: left;
+  transition: background var(--fast);
+}
+.tray-item:hover {
+  background: var(--hover);
+}
+.tray-item strong {
+  font-weight: var(--aurora-font-weight-medium);
+}
+.tray-item small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.pane ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pane li {
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  color: var(--aurora-color-text-secondary);
+}
+.arrow {
+  padding: 0 2px;
+  color: var(--accent);
+}
+.empty {
+  margin: 0;
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  color: var(--aurora-color-text-muted);
+}
+
+/* キャンバス */
+.canvas {
+  position: absolute;
+  inset: 0 var(--dock-w, 0px) calc(var(--dock-h, 0px) + var(--aurora-space-sm)) 0;
+}
+/* 何も選んでいないときは、詳細パネルを出さない */
+.pane:has(> .pane-body:empty) {
+  display: none;
+}
+.react-flow {
+  --xy-background-color: var(--aurora-color-bg-base);
+}
+.react-flow__node {
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  cursor: grab;
+}
+.react-flow__node.dragging {
+  cursor: grabbing;
+}
+.react-flow__node:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 4px;
+}
+
+/* 部品のアイコン（AWS 公式）。色も形も変えずに、そのまま置く */
+.part-icon {
+  flex: none;
+  display: block;
+  pointer-events: none;
+}
+
+/* 部品 */
+/* 部品と四隅のつまみをまとめる（触れているかを知るためだけの入れ物） */
+.piece-wrap {
+  display: contents;
+}
+.piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-surface);
+  background: var(--aurora-color-bg-raised);
+  box-shadow: var(--aurora-shadow-elevation-1);
+  transition:
+    box-shadow var(--fast),
+    border-color var(--fast),
+    translate var(--fast);
+}
+.piece-head {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-sm);
+  flex: 1 0 70px;
+  min-height: 0;
+  padding: 0 var(--aurora-space-md);
+}
+/* チェックを入れた詳細 */
+.piece-props {
+  margin: 0;
+  padding: 6px var(--aurora-space-md);
+  border-top: 1px solid var(--aurora-color-border-subtle);
+  font-size: var(--aurora-text-caption-size);
+}
+.piece-props div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--aurora-space-xs);
+  height: 20px;
+  align-items: center;
+}
+.piece-props dt {
+  flex: none;
+  color: var(--aurora-color-text-muted);
+}
+.piece-props dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--aurora-color-text-secondary);
+}
+.box-prop {
+  padding: 0 6px;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-full);
+}
+.piece-text strong,
+.piece-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.piece-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.piece-text strong {
+  font-size: var(--aurora-text-label-size);
+  font-weight: var(--aurora-font-weight-semibold);
+}
+.piece-text small {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.react-flow__node:hover .piece {
+  border-color: var(--aurora-color-border-strong);
+}
+/* つかむと少し浮く */
+.react-flow__node.dragging .piece {
+  translate: 0 -2px;
+  box-shadow: var(--aurora-shadow-elevation-3);
+}
+.react-flow__node.selected .piece {
+  border-color: var(--accent);
+  box-shadow:
+    var(--aurora-shadow-elevation-1),
+    0 0 0 3px var(--accent-soft);
+}
+
+/* 栓（線の出どころ）と穴（線の行き先） */
+.react-flow__handle.port {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: var(--aurora-border-width-thick) solid var(--aurora-color-bg-base);
+  cursor: crosshair;
+  transition:
+    box-shadow var(--fast),
+    scale var(--fast),
+    opacity var(--fast),
+    background var(--fast);
+}
+/* つかみやすいよう、見た目より広く反応させる */
+.react-flow__handle.port::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+}
+.react-flow__handle.peg {
+  background: var(--accent);
+}
+.react-flow__handle.hole {
+  background: var(--aurora-color-bg-base);
+  border-color: var(--aurora-color-border-strong);
+}
+.react-flow__handle.peg:hover {
+  scale: 1.25;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+/* 線を引いている間：はまる相手は光らせ、はまらない相手は薄くする */
+.react-flow__handle.port.can {
+  border-color: var(--accent);
+  animation: breathe 700ms ease-in-out infinite alternate;
+}
+.react-flow__handle.port.cannot {
+  opacity: 0.3;
+}
+.react-flow__handle.port.can.connectingto {
+  scale: 1.4;
+  animation: none;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 6px var(--accent-soft),
+    var(--aurora-shadow-accent-glow);
+}
+@keyframes breathe {
+  from {
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  to {
+    box-shadow: 0 0 0 8px var(--accent-soft);
+  }
+}
+
+/* AWS の外にいるもの：コードには出ないので、点線の枠で区別する */
+.piece.outside {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--aurora-color-bg-surface) 80%, transparent);
+  box-shadow: none;
+}
+.plain-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  color: var(--aurora-color-text-secondary);
+}
+
+/* メモ */
+.note {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: color-mix(
+    in srgb,
+    var(--aurora-color-status-warning-subtle-bg) 70%,
+    var(--aurora-color-bg-raised)
+  );
+  box-shadow: var(--aurora-shadow-elevation-1);
+}
+.note-grip {
+  flex: none;
+  height: 16px;
+  margin: 0 40%;
+  background:
+    radial-gradient(circle, var(--aurora-color-border-strong) 1px, transparent 1.5px) center / 6px
+    6px repeat-x;
+}
+.note textarea {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--aurora-space-sm) var(--aurora-space-xs);
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+  line-height: 1.5;
+}
+.note textarea::placeholder {
+  color: var(--aurora-color-text-muted);
+}
+.react-flow__node.selected > .note,
+.note:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    var(--aurora-shadow-elevation-1),
+    0 0 0 3px var(--accent-soft);
+}
+
+/* 箱（VPC・サブネット） */
+.box {
+  width: 100%;
+  height: 100%;
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-overlay);
+  background: color-mix(in srgb, var(--aurora-color-bg-surface) 70%, transparent);
+  transition:
+    box-shadow var(--fast),
+    border-color var(--fast),
+    background var(--fast);
+}
+.box[data-kind="subnet"] {
+  border-style: dashed;
+  border-radius: var(--aurora-radius-surface);
+  background: color-mix(in srgb, var(--aurora-color-bg-raised) 70%, transparent);
+}
+.react-flow__node:hover > .box {
+  border-color: var(--aurora-color-border-strong);
+}
+.box.hot {
+  border-color: var(--accent);
+  background: var(--accent-faint);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.box.shut {
+  border-color: var(--aurora-color-border-strong);
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 10px,
+    var(--aurora-color-border-subtle) 10px 11px
+  );
+}
+.box-label {
+  position: absolute;
+  top: var(--aurora-space-sm);
+  left: var(--aurora-space-md);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--aurora-color-text-muted);
+  pointer-events: none;
+}
+.box-label strong {
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-semibold);
+  letter-spacing: 0.04em;
+  color: var(--aurora-color-text-secondary);
+}
+.box-label small {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.react-flow__node.selected > .box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 箱の大きさを変える：辺と角をつかむ。つまみは、箱に触れているときだけ見せる */
+.react-flow__resize-control.line.box-edge {
+  border-color: transparent;
+}
+.react-flow__resize-control.line.box-edge.left,
+.react-flow__resize-control.line.box-edge.right {
+  width: 10px;
+}
+.react-flow__resize-control.line.box-edge.top,
+.react-flow__resize-control.line.box-edge.bottom {
+  height: 10px;
+}
+.react-flow__resize-control.handle.box-grip {
+  width: 10px;
+  height: 10px;
+  border: var(--aurora-border-width-thick) solid var(--accent);
+  border-radius: 3px;
+  background: var(--aurora-color-bg-base);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+.react-flow__resize-control.handle.box-grip::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.react-flow__node:hover .react-flow__resize-control.box-grip,
+.react-flow__node.selected .react-flow__resize-control.box-grip {
+  opacity: 1;
+}
+
+/* 線 */
+.cord-under {
+  stroke: var(--aurora-color-bg-base);
+  stroke-width: 6;
+  stroke-linecap: round;
+  fill: none;
+}
+.cord {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+.react-flow__edge .cord {
+  animation: cord-in 260ms ease-out;
+}
+.react-flow__edge:hover .cord,
+.cord.selected {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+@keyframes cord-in {
+  from {
+    stroke-width: 7;
+  }
+}
+/* 引き出している途中の線 */
+.cord-line .cord {
+  stroke-dasharray: 1 6;
+}
+.cord-line.valid .cord {
+  stroke-dasharray: none;
+}
+.cord-line.invalid .cord,
+.cord-line.invalid .cord-tip {
+  stroke: var(--aurora-color-text-muted);
+}
+.cord-tip {
+  fill: var(--aurora-color-bg-base);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.retract {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* つながらなかった理由と直し方 */
+.toast {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: var(--aurora-space-lg);
+  translate: -50% 0;
+  max-width: min(90%, 620px);
+  padding: var(--aurora-space-xs) var(--aurora-space-md);
+  color: var(--aurora-color-text-secondary);
+  animation:
+    toast-in var(--aurora-motion-duration-normal) var(--aurora-motion-easing-entrance),
+    toast-out 400ms var(--aurora-motion-easing-exit) 5s forwards;
+  pointer-events: none;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: -50% 8px;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .react-flow__handle.port.can,
+  .react-flow__edge .cord {
+    animation: none;
+  }
+  .piece,
+  .box,
+  .tray-item,
+  .react-flow__handle.port {
+    transition: none;
+  }
+}
+
+/* コードや権限の行に乗っているあいだ、図の該当する部品に薄い輪を出す */
+.piece.glow,
+.box.glow {
+  border-color: var(--accent);
+  box-shadow:
+    var(--aurora-shadow-elevation-1),
+    0 0 0 3px var(--accent-soft);
+}
+
+/* 下：生成結果（読むだけ）。コード面は透けさせない */
+.dock {
+  position: absolute;
+  z-index: 5;
+  left: var(--aurora-space-sm);
+  right: var(--aurora-space-sm);
+  bottom: var(--aurora-space-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--aurora-color-bg-surface);
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-surface);
+  box-shadow: var(--aurora-shadow-elevation-2);
+}
+.dock-grip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+/* 右に置いたとき：上の帯の下から、画面の下まで。幅は左の辺をつかんで変える */
+.dock.right {
+  left: auto;
+  top: 72px;
+  max-width: calc(100% - 2 * var(--aurora-space-sm));
+}
+.dock.right.shut {
+  top: auto;
+}
+.dock.right .dock-grip {
+  right: auto;
+  bottom: 0;
+  width: 6px;
+  height: auto;
+  cursor: ew-resize;
+}
+/* 幅が狭いので、帯は折り返し、目次は上に、お知らせは下に並べる */
+.dock.right:not(.shut) .dock-bar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 36px;
+  padding-block: 4px;
+  row-gap: 2px;
+}
+.dock.right .dock-body,
+.dock.right .code {
+  flex-direction: column;
+}
+.dock.right .code {
+  min-height: 0;
+}
+.dock.right .toc {
+  width: auto;
+  flex-direction: row;
+  border-right: 0;
+  border-bottom: 1px solid var(--aurora-color-border-subtle);
+}
+.dock.right .toc small {
+  margin-left: 2px;
+}
+.dock.right .notices {
+  width: auto;
+  max-height: 40%;
+  border-left: 0;
+  border-top: 1px solid var(--aurora-color-border-subtle);
+}
+.dock-grip:hover {
+  background: var(--accent-soft);
+}
+.dock-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-xs);
+  height: 36px;
+  padding: 0 var(--aurora-space-xs);
+  background: var(--aurora-color-bg-raised);
+  border-bottom: 1px solid var(--aurora-color-border-subtle);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+  user-select: none;
+}
+.dock.shut .dock-bar {
+  border-bottom: 0;
+}
+.dock button {
+  border: 0;
+  background: none;
+  border-radius: var(--aurora-radius-control);
+  font-size: inherit;
+  color: inherit;
+}
+.dock button:focus-visible,
+.block:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: -2px;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 var(--aurora-space-sm);
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-muted);
+}
+.tabs button:hover {
+  background: var(--hover);
+}
+.tabs button[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--aurora-color-text-primary);
+}
+.dock small {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dock-count {
+  margin-left: var(--aurora-space-xs);
+  color: var(--aurora-color-text-muted);
+  font-variant-numeric: tabular-nums;
+  animation: count-flash 900ms ease-out;
+}
+@keyframes count-flash {
+  from {
+    color: var(--accent);
+  }
+}
+.dock-space {
+  flex: 1;
+}
+.dock .notice-chip {
+  height: 24px;
+  padding: 0 var(--aurora-space-xs);
+  border: 1px dashed var(--aurora-color-border-strong);
+  color: var(--aurora-color-text-secondary);
+}
+.notice-chip:hover,
+.notice-chip[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--aurora-color-text-primary);
+}
+.formats {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-control);
+}
+.formats button {
+  height: 20px;
+  padding: 0 var(--aurora-space-xs);
+  color: var(--aurora-color-text-muted);
+}
+.formats button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--aurora-color-text-primary);
+}
+.dock-toggle {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+.dock-toggle:hover {
+  background: var(--hover);
+}
+.dock-toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.code-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* 写した・保存した、の知らせ。消すときは透明にする（読み上げから外さない） */
+.code-said {
+  font-size: 12px;
+  color: var(--aurora-color-text-muted);
+  padding-right: var(--aurora-space-xs);
+  white-space: nowrap;
+}
+.code-said.bad {
+  color: var(--aurora-color-text-primary);
+}
+.dock-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.dock-empty {
+  padding: var(--aurora-space-sm) var(--aurora-space-md);
+}
+
+/* コード：左に目次、右に種類ごとの区切り */
+.code {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.toc {
+  flex: none;
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--aurora-space-xs);
+  border-right: 1px solid var(--aurora-color-border-subtle);
+}
+.toc button,
+.code-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--aurora-space-xs);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+  text-align: left;
+}
+.toc button:hover {
+  background: var(--hover);
+}
+.toc small,
+.code-section small {
+  margin-left: auto;
+}
+.toc small.on {
+  color: var(--accent);
+}
+.code-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.code-head {
+  padding: var(--aurora-space-2xs) 0;
+  color: var(--aurora-color-text-muted);
+}
+.dock .code-section {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  border-radius: 0;
+  border-block: 1px solid var(--aurora-color-border-subtle);
+  background: var(--aurora-color-bg-raised);
+  font-family: var(--aurora-font-family-sans);
+}
+.code-section small {
+  margin-left: 2px;
+}
+.block {
+  padding: 5px 0;
+  cursor: pointer;
+}
+.block:hover {
+  background: var(--accent-faint);
+}
+.ln {
+  display: flex;
+  border-left: 2px solid transparent;
+  white-space: pre;
+}
+.ln.lit {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.ln-no {
+  flex: none;
+  width: 40px;
+  padding-right: var(--aurora-space-sm);
+  text-align: right;
+  color: var(--aurora-color-text-muted);
+  user-select: none;
+}
+.ln code {
+  font: inherit;
+  color: var(--aurora-color-text-primary);
+  padding-right: var(--aurora-space-md);
+}
+.ln .c-key {
+  color: var(--aurora-color-text-secondary);
+}
+.ln .c-comment {
+  color: var(--aurora-color-text-muted);
+}
+
+/* 権限：誰が・何に・何をできるか */
+.perms {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--aurora-space-xs);
+  list-style: none;
+  overflow: auto;
+}
+.dock .perms button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--aurora-space-xs);
+  border-left: 2px solid transparent;
+  font-size: var(--aurora-text-body-sm-size);
+  color: var(--aurora-color-text-secondary);
+  text-align: left;
+}
+.perms button:hover {
+  background: var(--hover);
+}
+.dock .perms button.lit {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.perms strong {
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-primary);
+}
+.perm-to {
+  color: var(--aurora-color-text-muted);
+}
+.chip {
+  padding: 1px var(--aurora-space-xs);
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-primary);
+}
+.perms small {
+  margin-left: auto;
+}
+
+/* お知らせ：補ったことと、まだコードに出ないもの */
+.notices {
+  flex: none;
+  width: 280px;
+  padding: var(--aurora-space-xs);
+  border-left: 1px solid var(--aurora-color-border-subtle);
+  overflow: auto;
+}
+.notices h3 {
+  margin: 0;
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-medium);
+  letter-spacing: 0.04em;
+  color: var(--aurora-color-text-muted);
+}
+.notices button {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--aurora-space-2xs);
+  padding: var(--aurora-space-xs);
+  font-size: var(--aurora-text-caption-size);
+  line-height: 1.6;
+  color: var(--aurora-color-text-secondary);
+  text-align: left;
+}
+.dock .notices button.pending {
+  border: 1px dashed var(--aurora-color-border-default);
+}
+.notices button:hover {
+  background: var(--hover);
+}
+
+/* 危険箇所（ステップ 3）。危険の色は危険だけに使い、注意は警告の色にする */
+.piece.danger,
+.box.danger {
+  border-color: var(--aurora-color-status-danger-border);
+  box-shadow:
+    var(--aurora-shadow-elevation-1),
+    0 0 0 3px var(--aurora-color-status-danger-subtle-bg);
+}
+.piece.caution,
+.box.caution {
+  border-color: var(--aurora-color-status-warning-border);
+}
+.risk-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: var(--aurora-font-weight-semibold);
+  line-height: 1;
+  color: var(--aurora-color-bg-base);
+}
+.risk-mark.danger {
+  background: var(--aurora-color-status-danger-solid);
+}
+.risk-mark.caution {
+  background: var(--aurora-color-status-warning-solid);
+}
+.piece > .risk-mark,
+.box > .risk-mark {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  right: -7px;
+}
+/* 詳細カードの上：なぜ危ないかと、どう直すか */
+.risks {
+  margin: 0 0 var(--aurora-space-sm);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--aurora-space-xs);
+}
+.risks li,
+.risk-list button {
+  display: grid;
+  gap: 4px;
+  padding: var(--aurora-space-xs) var(--aurora-space-sm);
+  border-left: 3px solid var(--aurora-color-status-warning-border);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-status-warning-subtle-bg);
+  font-size: var(--aurora-text-caption-size);
+  line-height: 1.5;
+  color: var(--aurora-color-text-secondary);
+}
+.risks li.danger,
+.risk-list button.danger {
+  border-left-color: var(--aurora-color-status-danger-border);
+  background: var(--aurora-color-status-danger-subtle-bg);
+}
+.risks strong,
+.risk-list strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--aurora-text-label-size);
+  color: var(--aurora-color-text-primary);
+}
+.risks p {
+  margin: 0;
+}
+.risk-fix {
+  color: var(--aurora-color-text-primary);
+}
+.risk-list {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--aurora-space-xs) var(--aurora-space-sm);
+}
+.risk-list h3 {
+  margin: var(--aurora-space-xs) 0;
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-muted);
+}
+/* Checkov の案内（いつも最後に置く） */
+.checkov {
+  margin-top: var(--aurora-space-md);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.checkov p {
+  margin: 0 0 var(--aurora-space-xs);
+  line-height: 1.5;
+}
+.checkov pre {
+  margin: 0;
+  padding: var(--aurora-space-xs) var(--aurora-space-sm);
+  border: 1px solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-control);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--aurora-color-text-primary);
+}
+.risk-list .empty {
+  margin: var(--aurora-space-xs) 0;
+}
+.risk-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--aurora-space-xs);
+}
+.dock .risk-list button {
+  width: 100%;
+  text-align: left;
+  border-radius: var(--aurora-radius-control);
+}
+.risk-list button:hover {
+  filter: brightness(0.98);
+}
+.tabs small.danger {
+  color: var(--aurora-color-status-danger-solid);
+  font-weight: var(--aurora-font-weight-semibold);
+}
+
+/* 詳細設計：CloudFormation のすべてのプロパティ */
+.cfn {
+  margin-top: var(--aurora-space-sm);
+  padding-top: var(--aurora-space-xs);
+  border-top: 1px solid var(--aurora-color-border-subtle);
+}
+.cfn-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--aurora-space-2xs) var(--aurora-space-xs);
+  border: 0;
+  border-radius: var(--aurora-radius-control);
+  background: none;
+  font: inherit;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+  text-align: left;
+  white-space: nowrap;
+}
+.cfn-toggle code {
+  min-width: 0;
+}
+.cfn-toggle:hover {
+  background: var(--hover);
+}
+.cfn-toggle code {
+  font-family: var(--mono);
+  color: var(--aurora-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cfn-toggle small {
+  margin-left: auto;
+  flex: none;
+  color: var(--aurora-color-text-muted);
+}
+.cfn-target,
+.cfn-search {
+  width: 100%;
+  height: 28px;
+  margin: var(--aurora-space-xs) 0;
+  padding: 0 var(--aurora-space-xs);
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+}
+.cfn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 2px var(--aurora-space-xs);
+  padding: 3px var(--aurora-space-xs);
+  border-radius: var(--aurora-radius-control);
+}
+.cfn-row.wide {
+  grid-template-columns: 1fr;
+}
+.cfn-row.set {
+  background: var(--accent-soft);
+}
+.cfn-row label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cfn-row label code {
+  font-family: var(--mono);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cfn-row label small {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-full);
+  font-size: 10px;
+  color: var(--aurora-color-text-muted);
+}
+.cfn-row input,
+.cfn-row select,
+.cfn-row textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px var(--aurora-space-xs);
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+  font-size: var(--aurora-text-caption-size);
+}
+.cfn-row textarea {
+  font-family: var(--mono);
+  resize: vertical;
+}
+.cfn-row textarea.bad {
+  border-color: var(--aurora-color-status-warning-border);
+}
+.cfn-bad {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+
+/* 料金の見積もり */
+.cost {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--aurora-space-md);
+  overflow: auto;
+  padding: var(--aurora-space-sm) var(--aurora-space-md);
+}
+.dock.right .cost {
+  flex-direction: column;
+}
+.cost-head {
+  flex: none;
+  width: 260px;
+  max-width: 100%;
+}
+.cost-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.cost-total strong {
+  font-size: 28px;
+  font-weight: var(--aurora-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--aurora-color-text-primary);
+}
+.cost-total span,
+.cost-split,
+.cost-note {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.cost-split,
+.cost-note {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+.cost-settings {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--aurora-space-sm);
+}
+.cost-settings label {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.cost-settings label:has(.cost-rate) {
+  grid-template-columns: auto 80px auto;
+  justify-content: start;
+  gap: 6px;
+}
+.cost-settings input,
+.cost-usage input,
+.cost-settings select {
+  height: 26px;
+  min-width: 0;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+}
+.cost-list {
+  flex: 1;
+  min-width: 0;
+}
+.cost-list h3 {
+  margin: var(--aurora-space-xs) 0 2px;
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-muted);
+}
+.cost-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dock .cost-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) auto;
+  gap: var(--aurora-space-sm);
+  align-items: baseline;
+  padding: 5px var(--aurora-space-xs);
+  text-align: left;
+}
+.cost-list button:hover {
+  background: var(--hover);
+}
+.cost-name {
+  color: var(--aurora-color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cost-detail {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cost-amount {
+  font-variant-numeric: tabular-nums;
+  color: var(--aurora-color-text-primary);
+}
+.cost-amount small,
+.cost-yen {
+  margin-left: 6px;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+/* 選んだ部品だけの想定の量 */
+.cost-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aurora-space-xs) var(--aurora-space-sm);
+  padding: 4px var(--aurora-space-sm) var(--aurora-space-xs);
+}
+.cost-usage label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.cost-usage input {
+  width: 140px;
+  padding: 0 6px;
+}

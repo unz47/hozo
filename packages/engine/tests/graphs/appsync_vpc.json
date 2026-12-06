@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    {"id": "vpc-1", "kind": "vpc", "title": "本番", "props": {"cidr": "10.0.0.0/16"}},
+    {"id": "subnet-1", "kind": "subnet", "title": "内部 A", "parent": "vpc-1", "props": {"cidr": "10.0.1.0/24", "scope": "プライベート"}},
+    {"id": "subnet-2", "kind": "subnet", "title": "内部 B", "parent": "vpc-1", "props": {"cidr": "10.0.2.0/24", "scope": "プライベート"}},
+    {"id": "appsync-1", "kind": "appsync", "title": "会員", "props": {"auth": "IAM"}},
+    {"id": "opensearch-1", "kind": "opensearch", "title": "検索", "parent": "subnet-1", "props": {"class": "t3.small.search", "count": "1"}},
+    {"id": "rds-1", "kind": "rds", "title": "台帳", "parent": "subnet-1", "props": {"engine": "Aurora PostgreSQL", "class": "db.r6g.large", "multiAz": false}},
+    {"id": "rds-2", "kind": "rds", "title": "小さい台帳", "parent": "subnet-1", "props": {"engine": "Aurora MySQL", "class": "db.t4g.medium", "multiAz": false}},
+    {"id": "rds-3", "kind": "rds", "title": "記録", "parent": "subnet-2", "props": {"engine": "PostgreSQL", "class": "db.t4g.micro", "multiAz": false}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "appsync-1", "target": "opensearch-1"},
+    {"id": "e2", "source": "appsync-1", "target": "rds-1"},
+    {"id": "e3", "source": "appsync-1", "target": "rds-2", "access": "read"},
+    {"id": "e4", "source": "appsync-1", "target": "rds-3"}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {"id": "route53-1", "kind": "route53", "title": "Route 53", "props": {"domain": "hozo.example"}},
+    {"id": "apigw-1", "kind": "apigw", "title": "API"},
+    {"id": "appsync-1", "kind": "appsync", "title": "GraphQL"},
+    {"id": "apprunner-1", "kind": "apprunner", "title": "アプリ"},
+    {"id": "alb-1", "kind": "alb", "title": "ALB"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "route53-1", "target": "apigw-1"},
+    {"id": "e2", "source": "route53-1", "target": "appsync-1"},
+    {"id": "e3", "source": "route53-1", "target": "apprunner-1"},
+    {"id": "e4", "source": "route53-1", "target": "alb-1"}
+  ]
+}

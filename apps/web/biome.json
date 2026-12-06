@@ -1,0 +1,18 @@
+{
+  "files": {
+    "includes": [
+      "src/**",
+      "scripts/**",
+      "*.ts",
+      "*.json",
+      "!src/frost-tokens.css",
+      "!src/aws-icons",
+      "!src/engine-pkg"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": {
+    "enabled": true,
+    "rules": { "style": { "noDescendingSpecificity": "off" } }
+  }
+}

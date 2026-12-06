@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"id": "user-1", "kind": "user", "title": "ユーザー"},
+    {"id": "apigw-1", "kind": "apigw", "title": "API Gateway", "props": {"type": "HTTP", "auth": "なし"}},
+    {"id": "lambda-1", "kind": "lambda", "title": "Lambda", "props": {"runtime": "nodejs22.x", "memory": "128", "timeout": "3"}}
+  ],
+  "edges": [
+    {"id": "user-1>apigw-1", "source": "user-1", "target": "apigw-1"},
+    {"id": "apigw-1>lambda-1", "source": "apigw-1", "target": "lambda-1"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    {"id": "apprunner-1", "kind": "apprunner", "title": "App Runner", "props": {"cpu": "0.25 vCPU", "memory": "512"}}
+  ],
+  "edges": []
+}
