@@ -1,7 +1,10 @@
 // 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
 // 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci]
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
 const shotDir = process.argv.includes("--shot")
@@ -19,15 +22,16 @@ const check = (label, ok, detail = "") => {
   console.log(`${ok ? "OK  " : "NG  "} ${label}${detail ? `  (${detail})` : ""}`);
 };
 
-async function open(browser, query = "", lang = "ja") {
+async function open(browser, query = "", lang = "ja", base = URL, prepare) {
   // 言葉はブラウザの言語に合わせて決まるので、日本語に固定する（英語は lang で指定したときだけ）
   const page = await browser.newPage({
     viewport: { width: 1680, height: 1000 },
     locale: lang === "en" ? "en-US" : "ja-JP",
   });
+  if (prepare) await prepare(page);
   for (let i = 0; i < 40; i++) {
     try {
-      await page.goto(URL + query);
+      await page.goto(base + query);
       break;
     } catch {
       await sleep(250);
@@ -900,6 +904,206 @@ async function files(browser) {
   await page.close();
 }
 
+/**
+ * AI レビュー（Hozo Cloud）のつなぐ側。
+ * つなぐ先はビルドのときに決まるので、偽の URL を入れて別のフォルダにもう 1 度ビルドし、別のポートで開く。
+ * Hozo Cloud への通信は Playwright で横取りして、決まった答えを返す（外には出ない）。
+ */
+async function cloud(browser) {
+  // つなぐ先のないビルド（公開しているデモと同じ）には、AI の欄が出ない
+  const plain = await open(browser);
+  await plain.getByRole("tab", { name: "チェック" }).click();
+  await sleep(200);
+  check(
+    "AI：つなぐ先のないビルドには、AI の欄が出ない",
+    (await plain.locator(".ai").count()) === 0,
+  );
+  await plain.close();
+
+  const CLOUD = "https://cloud.hozo.test";
+  const PORT = 4174;
+  const dir = mkdtempSync(join(tmpdir(), "hozo-cloud-"));
+  const built = spawnSync(
+    "pnpm",
+    ["exec", "vite", "build", "--outDir", dir, "--emptyOutDir", "--logLevel", "warn"],
+    // 末尾の / は、画面の側で落とす
+    { env: { ...process.env, VITE_HOZO_CLOUD_URL: `${CLOUD}/` }, stdio: "inherit" },
+  );
+  if (built.status !== 0) {
+    check("AI：つなぐ先を入れてビルドできる", false);
+    rmSync(dir, { recursive: true, force: true });
+    return;
+  }
+  const preview = spawn(
+    "pnpm",
+    ["exec", "vite", "preview", "--outDir", dir, "--port", String(PORT), "--strictPort"],
+    { stdio: "ignore" },
+  );
+  const REVIEW = {
+    summary: "確かめ用の答えです。",
+    proposals: [
+      {
+        id: "p1",
+        title: "まとめて直す",
+        why: "確かめのため。",
+        level: "caution",
+        ops: [
+          { op: "set_prop", node: "s3-1", key: "versioning", value: true },
+          { op: "add_edge", source: "lambda-1", target: "dynamodb-1", access: "read" },
+          { op: "add_node", ref: "new-1", kind: "sqs", title: "jobs" },
+          { op: "add_edge", source: "lambda-2", target: "new-1", access: "both" },
+          { op: "add_node", ref: "new-2", kind: "rds", parent: "subnet-1" },
+        ],
+      },
+      {
+        id: "p2",
+        title: "つながらない線",
+        why: "弾かれるはず。",
+        level: "caution",
+        ops: [{ op: "add_edge", source: "s3-1", target: "dynamodb-1", access: "both" }],
+      },
+    ],
+    remainingToday: 6,
+  };
+  const seen = { auth: new Set(), paths: [], review: null };
+  const cors = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+  };
+  const reply = (route, body) =>
+    route.fulfill({
+      status: 200,
+      headers: cors,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  try {
+    const page = await open(
+      browser,
+      "#keep=1&hozo_token=test-token",
+      "ja",
+      `http://localhost:${PORT}/`,
+      (p) =>
+        p.route(`${CLOUD}/**`, async (route) => {
+          const req = route.request();
+          if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+          const path = new URL(req.url()).pathname;
+          seen.paths.push(path);
+          seen.auth.add(req.headers().authorization ?? "");
+          if (path === "/me")
+            return reply(route, { login: "tester", limitPerDay: 10, remainingToday: 7 });
+          if (path === "/review") {
+            seen.review = req.postDataJSON();
+            await sleep(300); // 待っているあいだの表示が出る
+            return reply(route, REVIEW);
+          }
+          return route.fulfill({ status: 404, headers: cors, body: "{}" });
+        }),
+    );
+    const where = await page.evaluate(() => ({
+      token: localStorage.getItem("hozo-cloud-token"),
+      href: location.href,
+    }));
+    check(
+      "AI：ログインから戻ったトークンを覚え、URL からは消す（ほかの # の値は残す）",
+      where.token === "test-token" &&
+        !where.href.includes("hozo_token") &&
+        where.href.endsWith("#keep=1"),
+      where.href,
+    );
+
+    // 指摘の欄を開くと、ログインした人と残りの回数が出る。最初の 1 回は、送る前に同意を聞く
+    await page.getByRole("tab", { name: "チェック" }).click();
+    await page.locator(".ai-me", { hasText: "tester" }).waitFor({ timeout: 5000 });
+    const shot = async () =>
+      page.evaluate(() => JSON.stringify(window.__hozo.store.getState().snap()));
+    const before = await shot();
+    const pastBefore = await page.evaluate(() => window.__hozo.store.getState().past.length);
+    await page.getByRole("button", { name: "図全体を AI に見てもらう" }).click();
+    await page.locator(".ai-consent").waitFor({ timeout: 2000 });
+    const asked = await page.locator(".ai-consent").count();
+    await page.getByRole("button", { name: "同意して送る" }).click();
+    await page.locator(".ai-busy").waitFor({ timeout: 2000 });
+    await page.locator(".ai-card").first().waitFor({ timeout: 10000 });
+    const r = seen.review ?? {};
+    const s3 = r.graph?.nodes?.find((n) => n.id === "s3-1");
+    check(
+      "AI：同意のあとで送る。トークン・図（詳細設計は入れない）・部品の決まり・チェックの結果が届く",
+      asked === 1 &&
+        [...seen.auth].every((a) => a === "Bearer test-token") &&
+        seen.paths.every((p) => p === "/me" || p === "/review") &&
+        r.version === 1 &&
+        r.lang === "ja" &&
+        !!s3 &&
+        !("cfn" in s3.props) &&
+        r.catalog?.parts?.lambda?.targets?.includes("dynamodb") &&
+        Array.isArray(r.findings),
+      `${seen.paths.join(", ")}`,
+    );
+
+    // 通らない提案は、理由つきで押せない
+    const bad = page.locator(".ai-card", { hasText: "つながらない線" });
+    const badText = await bad.textContent();
+    check(
+      "AI：つながらない線の提案は、理由つきで適用できない",
+      (await bad.getByRole("button", { name: "適用", exact: true }).isDisabled()) &&
+        badText.includes("適用できません") &&
+        badText.includes("つながりません"),
+      badText.slice(0, 80),
+    );
+
+    // 適用すると図が変わり、1 手として積まれる。undo 1 回で元に戻る
+    const good = page.locator(".ai-card", { hasText: "まとめて直す" });
+    const words = await good.locator(".ai-ops").textContent();
+    await good.getByRole("button", { name: "適用", exact: true }).click();
+    await sleep(300);
+    const after = await page.evaluate(() => {
+      const s = window.__hozo.store.getState();
+      const s3n = s.nodes.find((n) => n.id === "s3-1");
+      const sqs = s.nodes.find((n) => n.data.kind === "sqs");
+      const rds = s.nodes.find((n) => n.data.kind === "rds");
+      const read = s.edges.find((e) => e.id === "lambda-1>dynamodb-1");
+      return {
+        past: s.past.length,
+        versioning: s3n?.data.props.versioning,
+        read: read?.data?.access,
+        sqs: sqs?.data.props.name,
+        toSqs: !!sqs && s.edges.some((e) => e.source === "lambda-2" && e.target === sqs.id),
+        rds: rds?.parentId,
+      };
+    });
+    const appliedText = await good.textContent();
+    check(
+      "AI：提案を適用すると図が変わり、言葉の説明も出る",
+      after.versioning === true &&
+        after.read === "read" &&
+        after.sqs === "jobs" &&
+        after.toSqs &&
+        after.rds === "subnet-1" &&
+        after.past === pastBefore + 1 &&
+        appliedText.includes("適用しました") &&
+        words.includes("バージョン管理 を オン にする"),
+      JSON.stringify(after),
+    );
+    const left = await page.locator(".ai-me").textContent();
+    await page.getByRole("button", { name: "元に戻す" }).click();
+    await sleep(300);
+    const undone = await shot();
+    const again = await good.getByRole("button", { name: "適用", exact: true }).isEnabled();
+    check(
+      "AI：undo 1 回で、適用する前の図に戻る（提案はまた適用できる）",
+      undone === before && again,
+      `残り：${left}`,
+    );
+    if (shotDir) await page.screenshot({ path: `${shotDir}/ai-review.png` });
+    await page.close();
+  } finally {
+    preview.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function record(page, moveTo, label) {
   await page.evaluate(() => window.__hozo.perf.start());
   const t0 = Date.now();
@@ -957,6 +1161,8 @@ try {
     await codegen(browser);
     console.log("— 図のファイル —");
     await files(browser);
+    console.log("— AI レビュー（Hozo Cloud は偽物）—");
+    await cloud(browser);
   }
   if (!ci) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");

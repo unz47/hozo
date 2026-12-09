@@ -48,9 +48,11 @@ jobs:
       - run: pnpm engine
       - run: pnpm exec tsc --noEmit
       # GitHub Pages serves the demo under /<repository>/.
+      # The AI review (Hozo Cloud) appears only when the repository variable HOZO_CLOUD_URL is set.
       - run: pnpm exec vite build --base "${BASE_PATH}/"
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_HOZO_CLOUD_URL: ${{ vars.HOZO_CLOUD_URL }}
       - run: node scripts/licenses.mjs
       - uses: actions/upload-pages-artifact@v5.0.0
         with:

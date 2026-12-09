@@ -8,6 +8,7 @@
 // 色は増やさない。種類は、位置・見出しの言葉・小さなアイコンで見分ける。
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AiPanel, AskAi } from "./AiReview";
 import {
   type Block,
   FORMATS,
@@ -606,6 +607,7 @@ function Risks({ out }: { out: Output }) {
   if (out.findings.length === 0) {
     return (
       <div className="risk-list">
+        <AiPanel out={out} />
         <p className="empty">{t("危険な組み方は見つかっていません。")}</p>
         <Checkov />
       </div>
@@ -617,6 +619,7 @@ function Risks({ out }: { out: Output }) {
   ] as const;
   return (
     <div className="risk-list">
+      <AiPanel out={out} />
       {levels.map((g) => {
         const items = out.findings.filter((f) => f.level === g.level);
         if (items.length === 0) return null;
@@ -630,7 +633,7 @@ function Risks({ out }: { out: Output }) {
                 <li key={`${f.rule}|${f.ids[0]}`}>
                   <button
                     type="button"
-                    className={f.level}
+                    className={`risk ${f.level}`}
                     onPointerEnter={() => glow(f.ids)}
                     onPointerLeave={() => glow([])}
                     onClick={() => select([f.ids[0]])}
@@ -644,6 +647,7 @@ function Risks({ out }: { out: Output }) {
                     <span>{f.why}</span>
                     <span className="risk-fix">{f.fix}</span>
                   </button>
+                  <AskAi f={f} />
                 </li>
               ))}
             </ul>

@@ -1250,7 +1250,7 @@ button {
   gap: var(--aurora-space-xs);
 }
 .risks li,
-.risk-list button {
+.risk-list .risk {
   display: grid;
   gap: 4px;
   padding: var(--aurora-space-xs) var(--aurora-space-sm);
@@ -1262,7 +1262,7 @@ button {
   color: var(--aurora-color-text-secondary);
 }
 .risks li.danger,
-.risk-list button.danger {
+.risk-list .risk.danger {
   border-left-color: var(--aurora-color-status-danger-border);
   background: var(--aurora-color-status-danger-subtle-bg);
 }
@@ -1322,13 +1322,179 @@ button {
   display: grid;
   gap: var(--aurora-space-xs);
 }
-.dock .risk-list button {
+.dock .risk-list .risk {
   width: 100%;
   text-align: left;
   border-radius: var(--aurora-radius-control);
 }
-.risk-list button:hover {
+.risk-list .risk:hover {
   filter: brightness(0.98);
+}
+/* AI レビュー（Hozo Cloud）。チェックの欄の頭。色は増やさず、強調は水色だけ */
+.ai {
+  display: grid;
+  gap: var(--aurora-space-xs);
+  margin-bottom: var(--aurora-space-sm);
+  padding: var(--aurora-space-xs) var(--aurora-space-sm) var(--aurora-space-sm);
+  border: 1px solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-control);
+  font-size: var(--aurora-text-caption-size);
+  line-height: 1.5;
+  color: var(--aurora-color-text-secondary);
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-xs);
+}
+.risk-list .ai-head h3 {
+  margin: 0;
+  flex: 1;
+}
+.ai-me {
+  color: var(--aurora-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dock .ai button {
+  height: 26px;
+  padding: 0 var(--aurora-space-sm);
+  border: 1px solid var(--aurora-color-border-default);
+  color: var(--aurora-color-text-primary);
+}
+.dock .ai button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.dock .ai button:disabled {
+  opacity: var(--aurora-opacity-disabled);
+  cursor: default;
+}
+.dock .ai button.ai-primary {
+  justify-self: start;
+  border-color: var(--accent);
+  background: var(--accent-faint);
+}
+.dock .ai button.ai-primary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.dock .ai button.ai-link,
+.dock .risk-list button.ai-ask {
+  height: auto;
+  padding: 2px var(--aurora-space-2xs);
+  border: 0;
+  color: var(--aurora-color-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dock .ai button.ai-link:hover,
+.dock .risk-list button.ai-ask:hover:not(:disabled) {
+  color: var(--aurora-color-text-primary);
+}
+.dock .risk-list button.ai-ask {
+  justify-self: end;
+  font-size: var(--aurora-text-caption-size);
+}
+.dock .risk-list button.ai-ask:disabled {
+  opacity: var(--aurora-opacity-disabled);
+  cursor: default;
+}
+.risk-list li:has(> .ai-ask) {
+  display: grid;
+  gap: 2px;
+}
+.ai p {
+  margin: 0;
+}
+.ai-actions {
+  display: flex;
+  gap: var(--aurora-space-xs);
+}
+.ai-consent {
+  display: grid;
+  gap: var(--aurora-space-xs);
+  color: var(--aurora-color-text-primary);
+}
+.ai-busy {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-xs);
+}
+.ai-busy > span:nth-child(2) {
+  flex: 1;
+}
+/* 待っているあいだの印。ゆっくり明滅するだけ */
+.ai-wait {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ai-wait 1.4s ease-in-out infinite;
+}
+@keyframes ai-wait {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-wait {
+    animation: none;
+  }
+}
+.ai-note {
+  color: var(--aurora-color-text-secondary);
+}
+.ai-result {
+  display: grid;
+  gap: var(--aurora-space-xs);
+}
+.ai-result h4 {
+  margin: 0;
+  font-size: var(--aurora-text-caption-size);
+  font-weight: var(--aurora-font-weight-medium);
+  color: var(--aurora-color-text-muted);
+}
+.ai-summary {
+  color: var(--aurora-color-text-primary);
+}
+.risk-list .ai-cards {
+  gap: var(--aurora-space-xs);
+}
+.ai-card {
+  display: grid;
+  gap: 4px;
+  padding: var(--aurora-space-xs) var(--aurora-space-sm);
+  border: 1px solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-raised);
+}
+.ai-card:hover,
+.ai-card:focus-within {
+  border-color: var(--aurora-color-border-strong);
+}
+.ai-card.applied {
+  border-color: var(--accent);
+}
+.ai-card.off {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-xs);
+  background: none;
+  color: var(--aurora-color-text-muted);
+}
+.ai-card.off > span {
+  flex: 1;
+}
+.risk-list .ai-ops {
+  display: block;
+  padding-left: 1.2em;
+  list-style: disc;
+  color: var(--aurora-color-text-primary);
+}
+.ai-state {
+  color: var(--aurora-color-text-muted);
+}
+.ai-card.applied .ai-state {
+  color: var(--accent);
 }
 .tabs small.danger {
   color: var(--aurora-color-status-danger-solid);

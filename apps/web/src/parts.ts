@@ -135,7 +135,7 @@ const FROM_COMPUTE: PartKind[] = [
   "external",
 ];
 const ENTRY: PartKind[] = ["route53", "cloudfront", "apigw", "appsync", "alb"];
-const TARGETS: Partial<Record<PartKind, PartKind[]>> = {
+export const TARGETS: Partial<Record<PartKind, PartKind[]>> = {
   user: [...ENTRY, "cognito"],
   device: [...ENTRY, "cognito"],
   external: ["apigw", "alb", "eventbridge"],

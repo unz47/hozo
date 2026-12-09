@@ -253,6 +253,78 @@ const EN: Record<string, string> = {
   受け取る: "receive",
   呼び出す: "invoke",
   変更を受け取る: "receive changes",
+  // AI レビュー（Hozo Cloud）
+  "AI レビュー": "AI review",
+  "GitHub でログイン": "Sign in with GitHub",
+  ログアウト: "Sign out",
+  "{login}・今日あと {n} 回": "{login} · {n} left today",
+  "図全体を AI に見てもらう": "Review the whole diagram with AI",
+  "AI に直し方を聞く": "Ask AI how to fix",
+  "図の中身（部品・線・項目の値・チェックの結果）を、Hozo Cloud を通して Anthropic の API に送ります。":
+    "The diagram (parts, lines, field values and check results) is sent through Hozo Cloud to Anthropic's API.",
+  同意して送る: "Agree and send",
+  やめる: "Cancel",
+  "AI が図を見ています。1 分ほどかかることがあります。":
+    "AI is reviewing the diagram. This can take about a minute.",
+  "AI が「{a}」の直し方を考えています。1 分ほどかかることがあります。":
+    "AI is working out how to fix “{a}”. This can take about a minute.",
+  "「{a}」について": "About “{a}”",
+  "直す提案はありませんでした。": "No changes suggested.",
+  適用: "Apply",
+  見送る: "Skip",
+  適用しました: "Applied",
+  "適用できません：{reason}": "Cannot apply: {reason}",
+  見送りました: "Skipped",
+  戻す: "Show again",
+  "「{a}」を適用しました。元に戻すで戻せます。": "Applied “{a}”. Undo to revert.",
+  "図はもう、この形になっています。": "The diagram already looks like this.",
+  "Hozo Cloud が図を読み取れませんでした。ページを読みこみなおしてから、もう一度試してください。":
+    "Hozo Cloud could not read the diagram. Reload the page and try again.",
+  "ログインの期限が切れました。もう一度ログインしてください。":
+    "Your sign-in has expired. Sign in again.",
+  "このアカウントは、まだベータの対象に入っていません。": "This account is not in the beta yet.",
+  "図が大きすぎて送れません（300KB まで）。部品を減らしてから試してください。":
+    "The diagram is too large to send (300 KB max). Remove some parts and try again.",
+  "今日の回数を使い切りました。日付が変わると、また使えます。":
+    "Today's reviews are used up. They reset at the start of the next day.",
+  "今日の回数を使い切りました。{at} から、また使えます。":
+    "Today's reviews are used up. Available again from {at}.",
+  "AI の答えが得られませんでした。少し待ってから、もう一度試してください。":
+    "No answer from the AI. Wait a moment and try again.",
+  "答えが返ってきませんでした。少し待ってから、もう一度試してください。":
+    "No answer came back. Wait a moment and try again.",
+  "Hozo Cloud につながりませんでした。通信を確かめてから、もう一度試してください。":
+    "Could not reach Hozo Cloud. Check your connection and try again.",
+  "Hozo Cloud で問題が起きました。少し待ってから、もう一度試してください。":
+    "Hozo Cloud had a problem. Wait a moment and try again.",
+  // 提案の確かめ
+  "操作の数が決まりの外です。": "The number of steps is out of range.",
+  "「{id}」が図にありません。": "“{id}” is not in the diagram.",
+  "「{a}」は箱ではありません。": "“{a}” is not a box.",
+  "{a} に「{key}」という項目はありません。": "{a} has no field “{key}”.",
+  "{label} に入れられない値です（{value}）。": "{value} is not a valid value for {label}.",
+  "知らない権限です（{v}）。": "Unknown access: {v}.",
+  "この線では、できることを選べません。": "This line has no access setting.",
+  "同じ部品どうしはつなげません。": "A part cannot connect to itself.",
+  "この線は、もうつながっています。": "This line is already connected.",
+  "知らない部品です（{v}）。": "Unknown part: {v}.",
+  "提案の中で、足す部品の印（{v}）が重なっています。":
+    "The new part label {v} is used twice in this proposal.",
+  "知らない操作が入っています（{v}）。": "Contains an unknown step: {v}.",
+  // 提案の操作を言葉にする
+  "「{v}」": "“{v}”",
+  "「{a}」→「{b}」": "“{a}” → “{b}”",
+  "「{a}」の {key} を {value} にする": "Set {key} of “{a}” to {value}",
+  "{edge} の線を「{access}」にする": "Set the line {edge} to “{access}”",
+  "{edge} の線を外す": "Remove the line {edge}",
+  "「{a}」から「{b}」へ線をつなぐ（{access}）": "Connect “{a}” to “{b}” ({access})",
+  "「{a}」から「{b}」へ線をつなぐ": "Connect “{a}” to “{b}”",
+  "「{a}」を「{b}」の箱に入れる": "Put “{a}” in the “{b}” box",
+  "「{a}」を箱の外に出す": "Take “{a}” out of its box",
+  "「{b}」の中に {kind}「{a}」を足す": "Add {kind} “{a}” in “{b}”",
+  "「{b}」の中に {kind} を足す": "Add {kind} in “{b}”",
+  "{kind}「{a}」を足す": "Add {kind} “{a}”",
+  "{kind} を足す": "Add {kind}",
 };
 
 const KEY = "lang";
