@@ -50,20 +50,27 @@ function save(key: string, value: string | null) {
   }
 }
 
-/** ログインから戻ったときの `#hozo_token=…` を受け取り、URL から消す（履歴にも残さない）。 */
-function takeToken(): string | null {
+/**
+ * ログインから戻ったときの `#hozo_token=…`（できた）か `#hozo_error=…`（できなかった）を受け取り、
+ * URL から消す（履歴にも残さない）。ほかの `#` の値は残す。
+ */
+function takeReturn(): { token: string | null; failed: boolean } {
   const hash = location.hash.slice(1);
-  if (!hash.includes("hozo_token=")) return null;
+  if (!hash.includes("hozo_token=") && !hash.includes("hozo_error=")) {
+    return { token: null, failed: false };
+  }
   const params = new URLSearchParams(hash);
-  const token = params.get("hozo_token");
+  const token = params.get("hozo_token")?.trim() || null;
+  const failed = params.has("hozo_error");
   params.delete("hozo_token");
+  params.delete("hozo_error");
   const rest = params.toString();
   history.replaceState(
     history.state,
     "",
     `${location.pathname}${location.search}${rest ? `#${rest}` : ""}`,
   );
-  return token?.trim() || null;
+  return { token, failed: failed && !token };
 }
 
 // --- やりとりの形 ---
@@ -109,6 +116,8 @@ export type CloudErrorCode =
   | "not_allowed"
   | "too_large"
   | "limit"
+  | "unavailable"
+  | "login"
   | "ai"
   | "timeout"
   | "network"
@@ -151,7 +160,8 @@ interface CloudState {
 }
 
 export const useCloud = create<CloudState>(() => {
-  const fresh = CLOUD_URL ? takeToken() : null;
+  const back = CLOUD_URL ? takeReturn() : { token: null, failed: false };
+  const fresh = back.token;
   if (fresh) save(TOKEN_KEY, fresh);
   return {
     token: CLOUD_URL ? (fresh ?? load(TOKEN_KEY)) : null,
@@ -160,7 +170,7 @@ export const useCloud = create<CloudState>(() => {
     asking: null,
     busy: null,
     result: null,
-    error: null,
+    error: back.failed ? { code: "login" } : null,
     applied: {},
     dismissed: [],
   };
@@ -195,17 +205,19 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
       throw new CloudError("server");
     }
   }
-  let body: { resetAt?: unknown } = {};
+  let body: { error?: unknown; resetAt?: unknown } = {};
   try {
     body = await res.json();
   } catch {
     // 本文がなくても、状態の番号で分かる
   }
   if (res.status === 401) signOut();
-  throw new CloudError(
-    STATUS[res.status] ?? "server",
-    typeof body.resetAt === "string" ? body.resetAt : undefined,
-  );
+  // 429 でも、回数切れ（error: limit）と分からないときは、いまは使えないとだけ伝える（サーバーを止めたときなど）
+  const code =
+    res.status === 429 && body?.error !== "limit"
+      ? "unavailable"
+      : (STATUS[res.status] ?? "server");
+  throw new CloudError(code, typeof body?.resetAt === "string" ? body.resetAt : undefined);
 }
 
 /** ログインしている人と、今日あと何回使えるか。 */

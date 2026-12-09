@@ -1,5 +1,6 @@
 // 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
-// 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci]
+// 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci] [--cloud-only]
+// --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -28,16 +29,35 @@ async function open(browser, query = "", lang = "ja", base = URL, prepare) {
     viewport: { width: 1680, height: 1000 },
     locale: lang === "en" ? "en-US" : "ja-JP",
   });
+  // 開けなかったときに原因が見えるよう、画面のエラーと失敗したリクエストを控えておく
+  const trouble = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") trouble.push(`console: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => trouble.push(`pageerror: ${e.message}`));
+  page.on("requestfailed", (r) =>
+    trouble.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`),
+  );
+  page.on("response", (r) => {
+    if (r.status() >= 400) trouble.push(`${r.status()}: ${r.url()}`);
+  });
   if (prepare) await prepare(page);
   for (let i = 0; i < 40; i++) {
     try {
       await page.goto(base + query);
       break;
-    } catch {
+    } catch (e) {
+      if (i === 39) trouble.push(`goto: ${e.message}`);
       await sleep(250);
     }
   }
-  await page.waitForSelector(".react-flow__node");
+  try {
+    await page.waitForSelector(".react-flow__node");
+  } catch (e) {
+    console.log(`開けませんでした：${base}${query}`);
+    for (const line of trouble) console.log(`  ${line}`);
+    throw e;
+  }
   await sleep(300);
   return page;
 }
@@ -936,9 +956,31 @@ async function cloud(browser) {
   }
   const preview = spawn(
     "pnpm",
-    ["exec", "vite", "preview", "--outDir", dir, "--port", String(PORT), "--strictPort"],
-    { stdio: "ignore" },
+    // 4173 の配信と同時に動かすので、Vite の「1 つのプロジェクトに配信は 1 つ」の決まりを外す
+    [
+      "exec",
+      "vite",
+      "preview",
+      "--outDir",
+      dir,
+      "--port",
+      String(PORT),
+      "--strictPort",
+      "--bypass-lock",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
   );
+  // 配信が立ち上がらないときに原因が見えるよう、出力を控えておく
+  let served = "";
+  preview.stdout.on("data", (d) => {
+    served += d;
+  });
+  preview.stderr.on("data", (d) => {
+    served += d;
+  });
+  preview.on("exit", (code) => {
+    served += `\n(exit ${code})`;
+  });
   const REVIEW = {
     summary: "確かめ用の答えです。",
     proposals: [
@@ -988,7 +1030,7 @@ async function cloud(browser) {
         p.route(`${CLOUD}/**`, async (route) => {
           const req = route.request();
           if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-          const path = new URL(req.url()).pathname;
+          const path = new globalThis.URL(req.url()).pathname; // URL はこのファイルでは配信の文字列
           seen.paths.push(path);
           seen.auth.add(req.headers().authorization ?? "");
           if (path === "/me")
@@ -1098,6 +1140,9 @@ async function cloud(browser) {
     );
     if (shotDir) await page.screenshot({ path: `${shotDir}/ai-review.png` });
     await page.close();
+  } catch (e) {
+    console.log(`AI の確認で止まりました。配信（ポート ${PORT}）の出力：\n${served || "(なし)"}`);
+    throw e;
   } finally {
     preview.kill();
     rmSync(dir, { recursive: true, force: true });
@@ -1154,7 +1199,10 @@ async function fps(browser, extra, slow = 1) {
 // 計測は画面なし（ヘッドレス）の Chrome で行う
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  if (!process.argv.includes("--fps-only")) {
+  if (process.argv.includes("--cloud-only")) {
+    console.log("— AI レビュー（Hozo Cloud は偽物）—");
+    await cloud(browser);
+  } else if (!process.argv.includes("--fps-only")) {
     console.log("— 動作の確認 —");
     await behaviour(browser);
     console.log("— 図からコードへ —");
@@ -1164,7 +1212,7 @@ try {
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   }
-  if (!ci) {
+  if (!ci && !process.argv.includes("--cloud-only")) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
     for (const n of [0, 60, 200]) await fps(browser, n);
     await fps(browser, 200, 4);

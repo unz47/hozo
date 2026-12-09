@@ -10,6 +10,7 @@ AI レビューは有料側（Hozo Cloud）の機能で、サーバーとプロ�
 1. 画面が `GET {URL}/auth/github/start?return={いまのページの URL}` へ移る
    - `return` のオリジンは、サーバーが許したものだけ（`https://unz47.github.io`、`http://localhost:5173`、`http://localhost:4173` など）
 2. GitHub で許可すると、サーバーが `{return}#hozo_token={トークン}` へ戻す
+   - ログインできなかったとき（許可しなかった、など）は `{return}#hozo_error=login` へ戻す。画面は `#hozo_error=...` を消し、「ログインできませんでした」と出す
 3. 画面はトークンを `localStorage` の `hozo-cloud-token` に置き、URL の `#hozo_token=...` を消す
 4. 以後のリクエストは `Authorization: Bearer {トークン}` を付ける。トークンの期限は 30 日。401 が返ったら、トークンを消してログインからやりなおす
 
@@ -109,4 +110,5 @@ AI レビューは有料側（Hozo Cloud）の機能で、サーバーとプロ�
 | 403 | `{ "error": "not_allowed" }` | ベータの対象ではない |
 | 413 | `{ "error": "too_large" }` | 図が大きすぎる |
 | 429 | `{ "error": "limit", "resetAt": "2026-12-10T00:00:00Z" }` | 今日の回数を使い切った（日付は UTC で切りかわる） |
+| 429 | 本文なし、または `error` が `limit` でない | いまは使えない（サーバーを止めているときなど）。しばらくしてから試す |
 | 502 | `{ "error": "ai" }` | AI の答えが得られなかった。少し待ってやりなおす |

@@ -289,6 +289,9 @@ const EN: Record<string, string> = {
     "Today's reviews are used up. They reset at the start of the next day.",
   "今日の回数を使い切りました。{at} から、また使えます。":
     "Today's reviews are used up. Available again from {at}.",
+  "いまは使えません。しばらくしてから試してください。":
+    "AI review is unavailable right now. Try again later.",
+  "ログインできませんでした。もう一度試してください。": "Sign-in did not complete. Try again.",
   "AI の答えが得られませんでした。少し待ってから、もう一度試してください。":
     "No answer from the AI. Wait a moment and try again.",
   "答えが返ってきませんでした。少し待ってから、もう一度試してください。":
