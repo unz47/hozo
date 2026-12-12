@@ -1,7 +1,7 @@
 // 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
 // 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci] [--cloud-only]
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
-// --tidy-only：図を整える確認だけを流す
+// --tidy-only：図を整える・パネルを隠す確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -925,6 +925,40 @@ async function files(browser) {
   await page.close();
 }
 
+/** 左（部品の一覧）と右（詳細）のパネルを隠せて、読みこみなおしても覚えている */
+async function panels(browser) {
+  const page = await open(browser);
+  const count = (sel) => page.locator(sel).count();
+  const left = page.getByRole("button", { name: "部品の一覧", exact: true });
+  const right = page.getByRole("button", { name: "詳細のパネル" });
+  const shown = [await count(".tray"), await count(".pane")];
+  await left.click();
+  await right.click();
+  await sleep(200);
+  const gone = [await count(".tray"), await count(".pane")];
+  const pressed = [
+    await left.getAttribute("aria-pressed"),
+    await right.getAttribute("aria-pressed"),
+  ];
+  await page.reload();
+  await page.waitForSelector(".react-flow__node");
+  const kept = [await count(".tray"), await count(".pane")];
+  await left.click();
+  await right.click();
+  await sleep(200);
+  const back = [await count(".tray"), await count(".pane")];
+  check(
+    "パネル：部品の一覧と詳細を隠せる。読みこみなおしても隠れたまま、押せばまた出る",
+    shown.join() === "1,1" &&
+      gone.join() === "0,0" &&
+      pressed.join() === "false,false" &&
+      kept.join() === "0,0" &&
+      back.join() === "1,1",
+    `出ている ${shown} → 隠す ${gone} → 読みこみなおし ${kept} → 出す ${back}`,
+  );
+  await page.close();
+}
+
 /** 図を整える：重ならない・箱に収まる・線の向きに並ぶ・ばねで動く・undo 1 回で戻る・箱の中だけも整えられる */
 async function tidyUp(browser) {
   const page = await open(browser);
@@ -1342,6 +1376,8 @@ try {
   if (process.argv.includes("--tidy-only")) {
     console.log("— 図を整える —");
     await tidyUp(browser);
+    console.log("— パネル —");
+    await panels(browser);
   } else if (process.argv.includes("--cloud-only")) {
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
@@ -1354,6 +1390,8 @@ try {
     await files(browser);
     console.log("— 図を整える —");
     await tidyUp(browser);
+    console.log("— パネル —");
+    await panels(browser);
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   }

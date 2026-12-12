@@ -26,6 +26,7 @@ import {
   MoonIcon,
   NewIcon,
   OpenIcon,
+  PanelIcon,
   PartIcon,
   RedoIcon,
   SoundOffIcon,
@@ -209,13 +210,16 @@ export function App() {
     const node = makeNode(kind, freshId(kind), 0, 0);
     const size = sizeOf(node);
     const zoom = flow.getZoom();
+    // 部品の一覧・詳細のパネルを隠していれば、そのぶん広く使う
+    const left = hidden.left ? 36 : 260;
+    const right = hidden.right ? 36 : 300;
     const from = flow.screenToFlowPosition({
-      x: (pane?.left ?? 0) + 260,
+      x: (pane?.left ?? 0) + left,
       y: (pane?.top ?? 0) + 92,
     });
     const cols = Math.max(
       1,
-      Math.floor((((pane?.width ?? 1200) - 560) / zoom + 24) / (size.w + 24)),
+      Math.floor((((pane?.width ?? 1200) - left - right) / zoom + 24) / (size.w + 24)),
     );
     const taken = st().nodes.map((n) => ({ ...absOf(st().nodes, n.id), ...sizeOf(n) }));
     const free = (x: number, y: number) =>
@@ -266,6 +270,25 @@ export function App() {
   const setLang = useLang((s) => s.setLang);
 
   // 部品の一覧は、分類ごとに畳める。畳んだ分類は覚えておく
+  // 左（部品の一覧）と右（詳細）のパネルを隠す。次に開いたときも覚えておく
+  const [hidden, setHidden] = useState<{ left: boolean; right: boolean }>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("panels-hidden") ?? "{}");
+      return { left: saved.left === true, right: saved.right === true };
+    } catch {
+      return { left: false, right: false };
+    }
+  });
+  const togglePanel = (side: "left" | "right") => {
+    const next = { ...hidden, [side]: !hidden[side] };
+    setHidden(next);
+    try {
+      localStorage.setItem("panels-hidden", JSON.stringify(next));
+    } catch {
+      // 保存できなくても、隠すことはできる
+    }
+  };
+
   const [shut, setShut] = useState<string[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("tray-shut") ?? "[]");
@@ -387,6 +410,25 @@ export function App() {
           <span className="sep" />
           <button
             type="button"
+            onClick={() => togglePanel("left")}
+            aria-pressed={!hidden.left}
+            title={t(hidden.left ? "部品の一覧を出す" : "部品の一覧を隠す")}
+            aria-label={t("部品の一覧")}
+          >
+            <PanelIcon side="left" shown={!hidden.left} />
+          </button>
+          <button
+            type="button"
+            onClick={() => togglePanel("right")}
+            aria-pressed={!hidden.right}
+            title={t(hidden.right ? "詳細を出す" : "詳細を隠す")}
+            aria-label={t("詳細のパネル")}
+          >
+            <PanelIcon side="right" shown={!hidden.right} />
+          </button>
+          <span className="sep" />
+          <button
+            type="button"
             onClick={toggleMute}
             title={t(muted ? "音を出す" : "音を消す")}
             aria-label={t(muted ? "音を出す" : "音を消す")}
@@ -415,40 +457,42 @@ export function App() {
         </div>
       </header>
 
-      <aside className="tray">
-        {GROUPS.map((group) => {
-          const open = !shut.includes(group.label);
-          return (
-            <section key={group.label}>
-              <h2>
-                <button
-                  type="button"
-                  className="tray-group"
-                  aria-expanded={open}
-                  onClick={() => toggleGroup(group.label)}
-                >
-                  <ChevronIcon open={open} />
-                  {t(group.label)}
-                  <small>{group.kinds.length}</small>
-                </button>
-              </h2>
-              {open &&
-                group.kinds.map((kind) => (
+      {!hidden.left && (
+        <aside className="tray">
+          {GROUPS.map((group) => {
+            const open = !shut.includes(group.label);
+            return (
+              <section key={group.label}>
+                <h2>
                   <button
                     type="button"
-                    key={kind}
-                    className="tray-item"
-                    onClick={() => addPart(kind)}
+                    className="tray-group"
+                    aria-expanded={open}
+                    onClick={() => toggleGroup(group.label)}
                   >
-                    <PartIcon kind={kind} size={24} />
-                    <strong>{t(PARTS[kind].name)}</strong>
-                    <small>{t(PARTS[kind].sub)}</small>
+                    <ChevronIcon open={open} />
+                    {t(group.label)}
+                    <small>{group.kinds.length}</small>
                   </button>
-                ))}
-            </section>
-          );
-        })}
-      </aside>
+                </h2>
+                {open &&
+                  group.kinds.map((kind) => (
+                    <button
+                      type="button"
+                      key={kind}
+                      className="tray-item"
+                      onClick={() => addPart(kind)}
+                    >
+                      <PartIcon kind={kind} size={24} />
+                      <strong>{t(PARTS[kind].name)}</strong>
+                      <small>{t(PARTS[kind].sub)}</small>
+                    </button>
+                  ))}
+              </section>
+            );
+          })}
+        </aside>
+      )}
 
       <main className="canvas" onPointerDownCapture={drag.onPress}>
         <ReactFlow<HNode, Edge>
@@ -496,7 +540,7 @@ export function App() {
         )}
       </main>
 
-      <Pane />
+      {!hidden.right && <Pane />}
 
       <Dock />
     </div>

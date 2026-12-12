@@ -75,6 +75,25 @@ export const TidyIcon = () => (
     <path d="M9 12h3M12 7v10M12 7h3M12 17h3" />
   </Svg>
 );
+/** 左右のパネルを出す・隠す。出ているときは、パネルの側を塗る */
+export const PanelIcon = ({ side, shown }: { side: "left" | "right"; shown: boolean }) => (
+  <Svg>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d={side === "left" ? "M9 4v16" : "M15 4v16"} />
+    {shown && (
+      <rect
+        x={side === "left" ? 3 : 15}
+        y="4"
+        width="6"
+        height="16"
+        rx="2"
+        fill="currentColor"
+        fillOpacity="0.35"
+        stroke="none"
+      />
+    )}
+  </Svg>
+);
 export const SoundOnIcon = () => (
   <Svg>
     <path d="M11 5 6 9H2v6h4l5 4z" />
