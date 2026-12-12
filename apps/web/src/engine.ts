@@ -3,7 +3,7 @@
 import type { Edge } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import init, { generate } from "./engine-pkg/engine.js";
+import init, { generate, layout } from "./engine-pkg/engine.js";
 import { type Lang, useLang } from "./i18n";
 import { titleOf } from "./parts";
 import { type HNode, useStore } from "./store";
@@ -217,6 +217,23 @@ const EMPTY: Output = {
 export const engineTiming = { last: 0, max: 0, runs: 0 };
 
 const loading = init();
+let loaded = false;
+loading.then(() => {
+  loaded = true;
+});
+
+/** 図を整えたあとの位置と大きさ（packages/engine の layout）。読みこみ前なら null。 */
+export interface Placed {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export function layoutOf(input: unknown): Placed[] | null {
+  if (!loaded) return null;
+  return JSON.parse(layout(JSON.stringify(input))) as Placed[];
+}
 
 // 部品を動かしている間は、位置しか変わらない。コードに関係する中身が同じなら、前の文字列をそのまま返す
 let prev: { nodes: HNode[]; edges: Edge[]; lang: Lang; extra: string; json: string } = {

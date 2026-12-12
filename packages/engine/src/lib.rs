@@ -7,6 +7,7 @@ pub mod cdk;
 pub mod cfn;
 pub mod cost;
 pub mod ir;
+pub mod layout;
 pub mod model;
 pub mod network;
 pub mod overrides;
@@ -65,5 +66,10 @@ mod wasm {
     #[wasm_bindgen]
     pub fn generate(input: &str) -> String {
         super::generate_json(input)
+    }
+
+    #[wasm_bindgen]
+    pub fn layout(input: &str) -> String {
+        super::layout::layout_json(input)
     }
 }

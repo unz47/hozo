@@ -67,6 +67,14 @@ export const RedoIcon = () => (
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </Svg>
 );
+export const TidyIcon = () => (
+  <Svg>
+    <rect x="3" y="9" width="6" height="6" rx="1.5" />
+    <rect x="15" y="4" width="6" height="6" rx="1.5" />
+    <rect x="15" y="14" width="6" height="6" rx="1.5" />
+    <path d="M9 12h3M12 7v10M12 7h3M12 17h3" />
+  </Svg>
+);
 export const SoundOnIcon = () => (
   <Svg>
     <path d="M11 5 6 9H2v6h4l5 4z" />

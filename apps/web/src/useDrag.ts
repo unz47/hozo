@@ -9,6 +9,7 @@ import { absOf, add, len, sizeOf, sub, type XY } from "./geometry";
 import { canNest, type PartKind, type Verdict } from "./parts";
 import { knock } from "./sound";
 import { type HNode, ordered, type Snap, useStore } from "./store";
+import { finishTidy } from "./tidy";
 import { tuning } from "./tuning";
 
 interface Session {
@@ -64,6 +65,7 @@ export function useDrag() {
 
   /** 動いている途中の部品を、行き先にすぐ置いて終わらせる（undo や次の操作の前に呼ぶ）。 */
   const flush = useCallback(() => {
+    finishTidy();
     const s = session.current;
     if (!s) return;
     cancelAnimationFrame(raf.current);

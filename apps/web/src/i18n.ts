@@ -156,6 +156,10 @@ const EN: Record<string, string> = {
   元に戻す: "Undo",
   "やり直す（⇧⌘Z）": "Redo (⇧⌘Z)",
   やり直す: "Redo",
+  "図を整える（箱を 1 つ選ぶと、その中だけ）":
+    "Tidy the diagram (select one box to tidy just its contents)",
+  図を整える: "Tidy the diagram",
+  "もう整っています。": "Already tidy.",
   音を出す: "Unmute",
   音を消す: "Mute",
   ライトモードにする: "Switch to light mode",

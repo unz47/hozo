@@ -31,6 +31,7 @@ import {
   SoundOffIcon,
   SoundOnIcon,
   SunIcon,
+  TidyIcon,
   UndoIcon,
 } from "./icons";
 import { BoxNode, CordEdge, CordLine, NoteNode, PieceNode, Retract } from "./nodes";
@@ -39,6 +40,7 @@ import { canConnect, GROUPS, PARTS, type PartKind } from "./parts";
 import { perf } from "./perf";
 import { knock, setMuted, unlockAudio } from "./sound";
 import { type HNode, makeNode, ordered, type Snap, useStore } from "./store";
+import { tidy } from "./tidy";
 import { tuning } from "./tuning";
 import { useDrag } from "./useDrag";
 
@@ -148,6 +150,40 @@ export function App() {
     st().redo();
     knock("place");
   }, [drag]);
+
+  /** 図の全体を、上の帯・左の部品箱・コードの欄に隠れないところに収める。 */
+  const fitVisible = (duration: number) => {
+    const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const r = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+    const bar = r(".bar");
+    const tray = r(".tray");
+    const dock = r(".dock");
+    const side = document.querySelector(".dock.right") !== null;
+    const gap = 24;
+    if (!pane) return flow.fitView({ padding: 0.2, duration });
+    const px = (v: number) => `${Math.max(gap, Math.round(v + gap))}px` as const;
+    flow.fitView({
+      duration,
+      padding: {
+        top: px(bar ? bar.bottom - pane.top : 0),
+        left: px(tray ? tray.right - pane.left : 0),
+        right: px(dock && side ? pane.right - dock.left : 0),
+        bottom: px(dock && !side ? pane.bottom - dock.top : 0),
+      },
+    });
+  };
+
+  /** 図を整える。箱を 1 つだけ選んでいれば、その箱の中だけ。 */
+  const tidyUp = () => {
+    drag.flush();
+    const picked = st().nodes.filter((n) => n.selected);
+    const scope = picked.length === 1 && picked[0].type === "box" ? picked[0].id : undefined;
+    const moved = tidy(scope);
+    if (moved === false) st().say(t("もう整っています。"), "info");
+    if (!moved) return;
+    knock("place");
+    if (!scope) setTimeout(() => fitVisible(400), 380);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -265,7 +301,7 @@ export function App() {
     }
     drag.flush();
     replaceDiagram(read);
-    requestAnimationFrame(() => flow.fitView({ padding: 0.2, duration: 300 }));
+    requestAnimationFrame(() => fitVisible(300));
     st().say(t("{name} を開きました", { name: file.name }), "ok");
   };
   const newDiagram = () => {
@@ -339,6 +375,14 @@ export function App() {
             aria-label={t("やり直す")}
           >
             <RedoIcon />
+          </button>
+          <button
+            type="button"
+            onClick={tidyUp}
+            title={t("図を整える（箱を 1 つ選ぶと、その中だけ）")}
+            aria-label={t("図を整える")}
+          >
+            <TidyIcon />
           </button>
           <span className="sep" />
           <button

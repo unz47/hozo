@@ -1,6 +1,7 @@
 // 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
 // 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci] [--cloud-only]
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
+// --tidy-only：図を整える確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -924,6 +925,145 @@ async function files(browser) {
   await page.close();
 }
 
+/** 図を整える：重ならない・箱に収まる・線の向きに並ぶ・ばねで動く・undo 1 回で戻る・箱の中だけも整えられる */
+async function tidyUp(browser) {
+  const page = await open(browser);
+  const before = await page.evaluate(() => {
+    const s = window.__hozo.store.getState();
+    // サブネットに関数を入れ、関数 → 表、関数 → S3、S3 → 2 つ目の関数 とつなぐ
+    s.setNodes((ns) =>
+      ns.map((n) =>
+        n.id === "lambda-2" ? { ...n, parentId: "subnet-1", position: { x: 40, y: 60 } } : n,
+      ),
+    );
+    s.setEdges(() =>
+      [
+        ["lambda-1", "dynamodb-1"],
+        ["lambda-1", "s3-1"],
+        ["s3-1", "lambda-2"],
+      ].map(([a, b]) => ({ id: `${a}>${b}`, source: a, target: b, type: "cord" })),
+    );
+    return s.past.length;
+  });
+  const start = await state(page);
+  const button = page.getByRole("button", { name: "図を整える" });
+  await button.click();
+  await sleep(60);
+  const mid = await state(page);
+  await sleep(900);
+  const done = await state(page);
+
+  const n = done.nodes;
+  const ids = Object.keys(n);
+  const box = (id) => n[id];
+  let overlap = "";
+  let outside = "";
+  for (const a of ids) {
+    for (const b of ids) {
+      if (a >= b || n[a].parent !== n[b].parent) continue;
+      const A = box(a);
+      const B = box(b);
+      const apart =
+        A.x + A.w + 12 <= B.x ||
+        B.x + B.w + 12 <= A.x ||
+        A.y + A.h + 12 <= B.y ||
+        B.y + B.h + 12 <= A.y;
+      if (!apart) overlap = `${a} と ${b}`;
+    }
+    const p = n[a].parent && n[n[a].parent];
+    if (p && (n[a].x < 0 || n[a].y < 0 || n[a].x + n[a].w > p.w || n[a].y + n[a].h > p.h))
+      outside = a;
+  }
+  const flows = n["lambda-1"].x < n["dynamodb-1"].x && n["lambda-1"].x < n["s3-1"].x;
+  check(
+    "整える：部品が重ならず、箱からはみ出さず、線の向き（左から右）に並ぶ。undo の控えは 1 つ",
+    !overlap && !outside && flows && done.past === before + 1,
+    overlap
+      ? `重なる：${overlap}`
+      : outside
+        ? `はみ出す：${outside}`
+        : `控え ${before} → ${done.past}`,
+  );
+  const moving = ids.find((id) => {
+    const a = start.nodes[id];
+    const m = mid.nodes[id];
+    const b = done.nodes[id];
+    return Math.abs(a.x - b.x) > 40 && Math.abs(m.x - a.x) > 1 && Math.abs(m.x - b.x) > 1;
+  });
+  check("整える：行き先へ、途中を通って動く（一瞬で飛ばない）", Boolean(moving), moving ?? "");
+
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await sleep(200);
+  const undone = await state(page);
+  check(
+    "整える：undo 1 回で、整える前の図に戻る",
+    JSON.stringify(undone.nodes) === JSON.stringify(start.nodes) && undone.past === before,
+  );
+
+  await page.getByRole("button", { name: "やり直す" }).click();
+  await sleep(200);
+  await button.click();
+  await sleep(300);
+  const again = await state(page);
+  const toast = await page.locator(".toast").textContent();
+  check(
+    "整える：もう整っていれば何も動かさず、そう伝える",
+    again.past === before + 1 && toast.includes("もう整っています"),
+    toast,
+  );
+
+  // 箱を 1 つ選ぶと、その箱の中だけ
+  await page.evaluate(() => {
+    const s = window.__hozo.store.getState();
+    s.setNodes((ns) =>
+      ns.map((n) =>
+        n.id === "lambda-2"
+          ? { ...n, position: { x: n.position.x + 90, y: n.position.y + 50 } }
+          : n.id === "s3-1"
+            ? { ...n, position: { x: n.position.x + 300, y: n.position.y + 300 } }
+            : { ...n, selected: n.id === "subnet-1" },
+      ),
+    );
+  });
+  const scoped = await state(page);
+  await button.click();
+  await sleep(900);
+  const after = await state(page);
+  check(
+    "整える：箱を 1 つ選ぶと、その箱の中だけを整える",
+    after.nodes["lambda-2"].x !== scoped.nodes["lambda-2"].x &&
+      after.nodes["s3-1"].x === scoped.nodes["s3-1"].x &&
+      after.nodes["subnet-1"].x === scoped.nodes["subnet-1"].x,
+  );
+  await page.close();
+
+  // 部品 206 個：ボタンを押してから、行き先が決まって最初の 1 コマを描くまで
+  const big = await open(browser, "?n=200");
+  const ms = await big.evaluate(async () => {
+    const t = performance.now();
+    document.querySelector('[aria-label="図を整える"]').click();
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    return performance.now() - t;
+  });
+  await sleep(1200);
+  const bigDone = await state(big);
+  const nodes = Object.entries(bigDone.nodes).filter(([, v]) => !v.parent);
+  let bigOverlap = 0;
+  for (const [a, A] of nodes) {
+    for (const [b, B] of nodes) {
+      if (a >= b) continue;
+      if (!(A.x + A.w <= B.x || B.x + B.w <= A.x || A.y + A.h <= B.y || B.y + B.h <= A.y))
+        bigOverlap++;
+    }
+  }
+  check(
+    "整える：部品 206 個でも重ならない",
+    bigOverlap === 0,
+    `押してから最初のコマまで ${ms.toFixed(1)}ms`,
+  );
+  await big.close();
+}
+
 /**
  * AI レビュー（Hozo Cloud）のつなぐ側。
  * つなぐ先はビルドのときに決まるので、偽の URL を入れて別のフォルダにもう 1 度ビルドし、別のポートで開く。
@@ -1199,7 +1339,10 @@ async function fps(browser, extra, slow = 1) {
 // 計測は画面なし（ヘッドレス）の Chrome で行う
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  if (process.argv.includes("--cloud-only")) {
+  if (process.argv.includes("--tidy-only")) {
+    console.log("— 図を整える —");
+    await tidyUp(browser);
+  } else if (process.argv.includes("--cloud-only")) {
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   } else if (!process.argv.includes("--fps-only")) {
@@ -1209,10 +1352,12 @@ try {
     await codegen(browser);
     console.log("— 図のファイル —");
     await files(browser);
+    console.log("— 図を整える —");
+    await tidyUp(browser);
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   }
-  if (!ci && !process.argv.includes("--cloud-only")) {
+  if (!ci && !process.argv.includes("--cloud-only") && !process.argv.includes("--tidy-only")) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
     for (const n of [0, 60, 200]) await fps(browser, n);
     await fps(browser, 200, 4);
