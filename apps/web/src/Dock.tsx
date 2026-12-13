@@ -8,6 +8,7 @@
 // 色は増やさない。種類は、位置・見出しの言葉・小さなアイコンで見分ける。
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
 import { AiPanel, AskAi } from "./AiReview";
 import {
   type Block,
@@ -59,6 +60,9 @@ function savedSide(): Side {
     return "bottom";
   }
 }
+
+/** コードの欄の置き場所。上の帯のボタンも、置き場所に合わせて絵を変える。 */
+export const useDockSide = create<{ side: Side }>(() => ({ side: savedSide() }));
 
 /** 図の部品・線を選ぶ（コードや権限の行を押したとき）。 */
 function select(ids: string[]) {
@@ -659,21 +663,25 @@ function Risks({ out }: { out: Output }) {
   );
 }
 
-export function Dock() {
+/**
+ * hidden のときは見えなくするだけで、画面からは外さない。
+ * チェックの結果（図を赤く光らせる元）や AI の提案は、ここが配り、持っているため。
+ */
+export function Dock({ hidden = false }: { hidden?: boolean }) {
   const t = useT();
   const out = useOutput();
   useEffect(() => {
     useFindings.setState({ list: out.findings });
     useResources.setState({ list: out.resources });
   }, [out.findings, out.resources]);
-  const [side, setSide] = useState<Side>(savedSide);
+  const side = useDockSide((s) => s.side);
   // 下に置いていて画面が低いときは、畳んだ状態で始める
   const [open, setOpen] = useState(() => savedSide() === "right" || window.innerHeight >= 820);
   const [height, setHeight] = useState(HEIGHT.init);
   const [width, setWidth] = useState(WIDTH.init);
   const right = side === "right";
   const moveTo = (next: Side) => {
-    setSide(next);
+    useDockSide.setState({ side: next });
     try {
       localStorage.setItem(SIDE_KEY, next);
     } catch {
@@ -699,9 +707,9 @@ export function Dock() {
   const shown = open ? height : HEIGHT.bar;
   useEffect(() => {
     const root = document.documentElement.style;
-    root.setProperty("--dock-h", tall ? "0px" : `${shown}px`);
-    root.setProperty("--dock-w", tall ? `${width + 2 * GAP}px` : "0px");
-  }, [shown, tall, width]);
+    root.setProperty("--dock-h", hidden || tall ? "0px" : `${shown}px`);
+    root.setProperty("--dock-w", !hidden && tall ? `${width + 2 * GAP}px` : "0px");
+  }, [hidden, shown, tall, width]);
 
   const resize = (e: React.PointerEvent<HTMLDivElement>) => {
     const from = { x: e.clientX, y: e.clientY, h: height, w: width };
@@ -724,7 +732,7 @@ export function Dock() {
 
   return (
     <section
-      className={`dock ${open ? "" : "shut"} ${right ? "right" : ""}`}
+      className={`dock ${open ? "" : "shut"} ${right ? "right" : ""} ${hidden ? "gone" : ""}`}
       style={right ? { width, height: open ? undefined : HEIGHT.bar } : { height: shown }}
       aria-label={t("生成結果")}
     >

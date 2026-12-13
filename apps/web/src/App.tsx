@@ -9,7 +9,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dock } from "./Dock";
+import { Dock, useDockSide } from "./Dock";
 import {
   diagramText,
   readDiagram,
@@ -158,8 +158,8 @@ export function App() {
     const r = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
     const bar = r(".bar");
     const tray = r(".tray");
-    const dock = r(".dock");
-    const side = document.querySelector(".dock.right") !== null;
+    const dock = r(".dock:not(.gone)");
+    const side = document.querySelector(".dock.right:not(.gone)") !== null;
     const gap = 24;
     if (!pane) return flow.fitView({ padding: 0.2, duration });
     const px = (v: number) => `${Math.max(gap, Math.round(v + gap))}px` as const;
@@ -210,9 +210,9 @@ export function App() {
     const node = makeNode(kind, freshId(kind), 0, 0);
     const size = sizeOf(node);
     const zoom = flow.getZoom();
-    // 部品の一覧・詳細のパネルを隠していれば、そのぶん広く使う
+    // 部品の一覧を隠していれば、そのぶん広く使う（右に置いたコードの欄は、キャンバスの外）
     const left = hidden.left ? 36 : 260;
-    const right = hidden.right ? 36 : 300;
+    const right = 300;
     const from = flow.screenToFlowPosition({
       x: (pane?.left ?? 0) + left,
       y: (pane?.top ?? 0) + 92,
@@ -270,7 +270,7 @@ export function App() {
   const setLang = useLang((s) => s.setLang);
 
   // 部品の一覧は、分類ごとに畳める。畳んだ分類は覚えておく
-  // 左（部品の一覧）と右（詳細）のパネルを隠す。次に開いたときも覚えておく
+  // 左（部品の一覧）と右（コードの欄）のパネルを隠す。次に開いたときも覚えておく
   const [hidden, setHidden] = useState<{ left: boolean; right: boolean }>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("panels-hidden") ?? "{}");
@@ -279,6 +279,7 @@ export function App() {
       return { left: false, right: false };
     }
   });
+  const dockSide = useDockSide((s) => s.side);
   const togglePanel = (side: "left" | "right") => {
     const next = { ...hidden, [side]: !hidden[side] };
     setHidden(next);
@@ -421,10 +422,10 @@ export function App() {
             type="button"
             onClick={() => togglePanel("right")}
             aria-pressed={!hidden.right}
-            title={t(hidden.right ? "詳細を出す" : "詳細を隠す")}
-            aria-label={t("詳細のパネル")}
+            title={t(hidden.right ? "コードの欄を出す" : "コードの欄を隠す")}
+            aria-label={t("コードの欄")}
           >
-            <PanelIcon side="right" shown={!hidden.right} />
+            <PanelIcon side={dockSide} shown={!hidden.right} />
           </button>
           <span className="sep" />
           <button
@@ -540,9 +541,9 @@ export function App() {
         )}
       </main>
 
-      {!hidden.right && <Pane />}
+      <Pane />
 
-      <Dock />
+      <Dock hidden={hidden.right} />
     </div>
   );
 }

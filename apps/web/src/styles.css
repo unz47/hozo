@@ -838,6 +838,10 @@ button {
   border-radius: var(--aurora-radius-surface);
   box-shadow: var(--aurora-shadow-elevation-2);
 }
+/* 隠したコードの欄。中身（チェックの結果、AI の提案）は動かしたまま、見えなくするだけ */
+.dock.gone {
+  display: none;
+}
 .dock-grip {
   position: absolute;
   z-index: 2;

@@ -930,31 +930,59 @@ async function panels(browser) {
   const page = await open(browser);
   const count = (sel) => page.locator(sel).count();
   const left = page.getByRole("button", { name: "部品の一覧", exact: true });
-  const right = page.getByRole("button", { name: "詳細のパネル" });
-  const shown = [await count(".tray"), await count(".pane")];
+  const right = page.getByRole("button", { name: "コードの欄", exact: true });
+  // 見えているか（コードの欄は、隠しても画面からは外さない）
+  const seen = async () => [
+    await count(".tray"),
+    await page.locator(".dock").evaluate((d) => (d.getBoundingClientRect().height > 0 ? 1 : 0)),
+  ];
+  // 隠しても、危ない組み方の印は出続けるか（チェックの結果はコードの欄が配っている）
+  const marks = () => count(".react-flow__node .risk-mark");
+  const shown = await seen();
   await left.click();
   await right.click();
   await sleep(200);
-  const gone = [await count(".tray"), await count(".pane")];
+  const gone = await seen();
   const pressed = [
     await left.getAttribute("aria-pressed"),
     await right.getAttribute("aria-pressed"),
   ];
+  const dockH = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--dock-h").trim(),
+  );
   await page.reload();
   await page.waitForSelector(".react-flow__node");
-  const kept = [await count(".tray"), await count(".pane")];
+  const kept = await seen();
+  // 隠したまま、バケットの公開ブロックを切る
+  const before = await marks();
+  await page.evaluate(() =>
+    window.__hozo.store
+      .getState()
+      .setNodes((ns) =>
+        ns.map((n) =>
+          n.id === "s3-1"
+            ? { ...n, data: { ...n.data, props: { ...n.data.props, block: false } } }
+            : n,
+        ),
+      ),
+  );
+  await sleep(300);
+  const after = await marks();
   await left.click();
   await right.click();
   await sleep(200);
-  const back = [await count(".tray"), await count(".pane")];
+  const back = await seen();
   check(
-    "パネル：部品の一覧と詳細を隠せる。読みこみなおしても隠れたまま、押せばまた出る",
+    "パネル：部品の一覧とコードの欄を隠せる。キャンバスが広がり、読みこみなおしても隠れたまま、押せばまた出る",
     shown.join() === "1,1" &&
       gone.join() === "0,0" &&
       pressed.join() === "false,false" &&
+      dockH === "0px" &&
       kept.join() === "0,0" &&
-      back.join() === "1,1",
-    `出ている ${shown} → 隠す ${gone} → 読みこみなおし ${kept} → 出す ${back}`,
+      back.join() === "1,1" &&
+      before === 0 &&
+      after > 0,
+    `出ている ${shown} → 隠す ${gone}（--dock-h ${dockH}） → 読みこみなおし ${kept} → 出す ${back}、隠したまま公開ブロックを切ると危ない印 ${before} → ${after}`,
   );
   await page.close();
 }

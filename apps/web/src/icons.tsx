@@ -76,24 +76,28 @@ export const TidyIcon = () => (
   </Svg>
 );
 /** 左右のパネルを出す・隠す。出ているときは、パネルの側を塗る */
-export const PanelIcon = ({ side, shown }: { side: "left" | "right"; shown: boolean }) => (
-  <Svg>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d={side === "left" ? "M9 4v16" : "M15 4v16"} />
-    {shown && (
-      <rect
-        x={side === "left" ? 3 : 15}
-        y="4"
-        width="6"
-        height="16"
-        rx="2"
-        fill="currentColor"
-        fillOpacity="0.35"
-        stroke="none"
-      />
-    )}
-  </Svg>
-);
+/** パネルの出し入れ。出ているときは、その側を塗る。 */
+export const PanelIcon = ({
+  side,
+  shown,
+}: {
+  side: "left" | "right" | "bottom";
+  shown: boolean;
+}) => {
+  const line = { left: "M9 4v16", right: "M15 4v16", bottom: "M3 14h18" }[side];
+  const fill = {
+    left: { x: 3, y: 4, width: 6, height: 16 },
+    right: { x: 15, y: 4, width: 6, height: 16 },
+    bottom: { x: 3, y: 14, width: 18, height: 6 },
+  }[side];
+  return (
+    <Svg>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d={line} />
+      {shown && <rect {...fill} rx="2" fill="currentColor" fillOpacity="0.35" stroke="none" />}
+    </Svg>
+  );
+};
 export const SoundOnIcon = () => (
   <Svg>
     <path d="M11 5 6 9H2v6h4l5 4z" />
