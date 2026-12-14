@@ -13,6 +13,7 @@ import {
   decline,
   describe,
   dismiss,
+  JOIN_URL,
   loadMe,
   type Proposal,
   signIn,
@@ -61,6 +62,14 @@ function ErrorLine({ code, resetAt }: { code: CloudErrorCode; resetAt?: string }
   return (
     <p className="ai-note" role="status">
       {text}
+      {code === "not_allowed" && JOIN_URL && (
+        <>
+          {" "}
+          <a href={JOIN_URL} target="_blank" rel="noreferrer">
+            {t("ベータに申しこむ")}
+          </a>
+        </>
+      )}
     </p>
   );
 }
@@ -171,6 +180,8 @@ export function AiPanel({ out }: { out: Output }) {
   }, [token, me]);
   if (!CLOUD_URL) return null;
   const spent = me?.remainingToday === 0;
+  // ベータの対象外なら、送るボタンは出さず、申しこみを案内する
+  const outside = error?.code === "not_allowed";
 
   return (
     <section className="ai" aria-label={t("AI レビュー")}>
@@ -207,7 +218,7 @@ export function AiPanel({ out }: { out: Output }) {
             {t("やめる")}
           </button>
         </div>
-      ) : (
+      ) : outside ? null : (
         <button
           type="button"
           className="ai-primary"

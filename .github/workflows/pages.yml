@@ -49,10 +49,12 @@ jobs:
       - run: pnpm exec tsc --noEmit
       # GitHub Pages serves the demo under /<repository>/.
       # The AI review (Hozo Cloud) appears only when the repository variable HOZO_CLOUD_URL is set.
+      # Accounts outside the beta are pointed to this repository's beta request form.
       - run: pnpm exec vite build --base "${BASE_PATH}/"
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_HOZO_CLOUD_URL: ${{ vars.HOZO_CLOUD_URL }}
+          VITE_HOZO_CLOUD_JOIN_URL: ${{ github.server_url }}/${{ github.repository }}/issues/new?template=ai-review-beta.yml
       - run: node scripts/licenses.mjs
       - uses: actions/upload-pages-artifact@v5.0.0
         with:

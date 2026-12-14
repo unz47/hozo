@@ -26,6 +26,10 @@ import { type HNode, makeNode, ordered, type Snap, useStore, withData } from "./
 const raw = (import.meta.env.VITE_HOZO_CLOUD_URL as string | undefined) ?? "";
 /** つなぐ先。空なら AI の機能は出さない。 */
 export const CLOUD_URL = raw.trim().replace(/\/+$/, "");
+/** ベータの対象外のアカウントに案内する、申しこみの場所。空なら案内しない。 */
+export const JOIN_URL = (
+  (import.meta.env.VITE_HOZO_CLOUD_JOIN_URL as string | undefined) ?? ""
+).trim();
 
 const TOKEN_KEY = "hozo-cloud-token";
 const CONSENT_KEY = "hozo-cloud-consent";
@@ -226,8 +230,9 @@ export async function loadMe() {
     const me = (await call("/me")) as Me;
     if (typeof me?.login === "string") useCloud.setState({ me });
   } catch (e) {
-    if (e instanceof CloudError && e.code === "auth")
-      useCloud.setState({ error: { code: "auth" } });
+    // ログインし直しが要るときと、ベータの対象外のときは、押す前に伝える
+    if (e instanceof CloudError && (e.code === "auth" || e.code === "not_allowed"))
+      useCloud.setState({ error: { code: e.code } });
   }
 }
 

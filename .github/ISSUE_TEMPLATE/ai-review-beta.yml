@@ -1,0 +1,23 @@
+name: AI review beta
+description: Ask to join the beta of the AI security review (Hozo Cloud).
+title: "AI review beta: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The AI security review is in a small beta. The GitHub account that opens this issue is the
+        one that will be added. You can sign in with GitHub from the Checks tab in the demo.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Data
+      options:
+        - label: >-
+            I understand that when I ask for a review, the diagram (parts, lines, field values and
+            check results) is sent through Hozo Cloud to the Anthropic API.
+          required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you use it for? (optional)
+      description: Do not paste anything secret here. Issues are public.

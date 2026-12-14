@@ -293,6 +293,7 @@ const EN: Record<string, string> = {
   "ログインの期限が切れました。もう一度ログインしてください。":
     "Your sign-in has expired. Sign in again.",
   "このアカウントは、まだベータの対象に入っていません。": "This account is not in the beta yet.",
+  ベータに申しこむ: "Ask to join",
   "図が大きすぎて送れません（300KB まで）。部品を減らしてから試してください。":
     "The diagram is too large to send (300 KB max). Remove some parts and try again.",
   "今日の回数を使い切りました。日付が変わると、また使えます。":

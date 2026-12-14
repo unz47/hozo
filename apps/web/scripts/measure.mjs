@@ -1149,7 +1149,15 @@ async function cloud(browser) {
     "pnpm",
     ["exec", "vite", "build", "--outDir", dir, "--emptyOutDir", "--logLevel", "warn"],
     // 末尾の / は、画面の側で落とす
-    { env: { ...process.env, VITE_HOZO_CLOUD_URL: `${CLOUD}/` }, stdio: "inherit" },
+    {
+      env: {
+        ...process.env,
+        VITE_HOZO_CLOUD_URL: `${CLOUD}/`,
+        VITE_HOZO_CLOUD_JOIN_URL:
+          "https://github.com/example/hozo/issues/new?template=ai-review-beta.yml",
+      },
+      stdio: "inherit",
+    },
   );
   if (built.status !== 0) {
     check("AI：つなぐ先を入れてビルドできる", false);
@@ -1342,6 +1350,36 @@ async function cloud(browser) {
     );
     if (shotDir) await page.screenshot({ path: `${shotDir}/ai-review.png` });
     await page.close();
+
+    // ベータの対象外のアカウントは、送るボタンの代わりに、申しこみの場所を案内する
+    const outside = await open(
+      browser,
+      "#hozo_token=test-token",
+      "ja",
+      `http://localhost:${PORT}/`,
+      (p) =>
+        p.route(`${CLOUD}/**`, (route) =>
+          route.request().method() === "OPTIONS"
+            ? route.fulfill({ status: 204, headers: cors })
+            : route.fulfill({
+                status: 403,
+                headers: cors,
+                contentType: "application/json",
+                body: JSON.stringify({ error: "not_allowed" }),
+              }),
+        ),
+    );
+    await outside.getByRole("tab", { name: "チェック" }).click();
+    await sleep(400);
+    const join = outside.getByRole("link", { name: "ベータに申しこむ" });
+    const href = (await join.count()) ? await join.getAttribute("href") : null;
+    const send = await outside.getByRole("button", { name: "図全体を AI に見てもらう" }).count();
+    check(
+      "AI：ベータの対象外なら、送るボタンは出さず、申しこみの場所を案内する",
+      href?.endsWith("template=ai-review-beta.yml") === true && send === 0,
+      href ?? "案内なし",
+    );
+    await outside.close();
   } catch (e) {
     console.log(`AI の確認で止まりました。配信（ポート ${PORT}）の出力：\n${served || "(なし)"}`);
     throw e;
