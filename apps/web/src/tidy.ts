@@ -88,8 +88,15 @@ export function tidy(scope?: string): boolean | null {
   useStore.setState((s) => ({ past: [...s.past, before], future: [] }));
 
   const to = new Map(placed.map((p) => [p.id, p]));
-  // 行き先の左上から順に、少しずつずらして動き出す（全体で 0.18 秒まで）
-  const order = [...moved].sort((a, b) => a.x + a.y - (b.x + b.y));
+  // 行き先の左上から順に、少しずつずらして動き出す（全体で 0.18 秒まで）。
+  // 位置は親の箱からの相対なので、箱をさかのぼって図の上の位置にしてから比べる
+  const parent = new Map(nodes.map((n) => [n.id, n.parentId]));
+  const reach = (id: string | undefined, depth = 0): number => {
+    const p = id ? (to.get(id) ?? from.get(id)) : undefined;
+    if (!id || !p || depth > nodes.length) return 0;
+    return p.x + p.y + reach(parent.get(id), depth + 1);
+  };
+  const order = [...moved].sort((a, b) => reach(a.id) - reach(b.id));
   const delay = new Map(order.map((p, i) => [p.id, Math.min(i * 6, 180)]));
   const r: Run = { from, to, delay, start: performance.now(), raf: 0 };
   run = r;

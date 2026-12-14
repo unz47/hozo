@@ -12,7 +12,7 @@ and get CloudFormation, CDK (TypeScript) and Terraform out of it.
   away, each with the reason and a way to fix it. For a deeper scan, the app shows how to run
   [Checkov](https://www.checkov.io/) on the exported code.
 - **Rough monthly cost**, from the AWS public price list.
-- 29 parts so far: Route 53, CloudFront, API Gateway, AppSync, ALB, Lambda, ECS, EC2, App Runner,
+- 28 parts so far: Route 53, CloudFront, API Gateway, AppSync, ALB, Lambda, ECS, EC2,
   Step Functions, DynamoDB, S3, RDS, ElastiCache, OpenSearch, EFS, SQS, SNS, EventBridge, Kinesis,
   Data Firehose, SES, WAF, Cognito, Secrets Manager, Bedrock, VPC, subnet and NAT gateway, plus
   users, devices, outside services and notes.
