@@ -3,6 +3,12 @@
 **Infrastructure that clicks.** Build AWS infrastructure by snapping parts together like a puzzle,
 and get CloudFormation, CDK (TypeScript) and Terraform out of it.
 
+**Try it in the browser: https://unz47.github.io/hozo/** (nothing to install, no sign-in)
+
+![Drawing a line from Lambda to DynamoDB: it snaps in, and the IAM policy and environment variable light up in the code panel. A line from S3 to DynamoDB is rejected with the reason and a fix.](docs/media/snap.gif)
+
+![Pressing Tidy: parts spring into a left-to-right layout and the VPC and subnet boxes fit their contents.](docs/media/tidy.gif)
+
 - **The diagram is the source.** Drop parts on the canvas, draw lines between them, and put them
   inside VPC and subnet boxes. IAM policies, event wiring and network rules follow from the lines.
 - **Three outputs.** CloudFormation (YAML), CDK (TypeScript, L1 constructs) and Terraform (awscc
