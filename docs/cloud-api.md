@@ -20,6 +20,21 @@ AI レビューは有料側（Hozo Cloud）の機能で、サーバーとプロ�
 { "login": "octocat", "limitPerDay": 10, "remainingToday": 7 }
 ```
 
+## `POST {URL}/pv`（デモが開かれた回数）
+
+ログインはいらない。ページを開いたときに 1 回だけ、`navigator.sendBeacon` で送る（`Content-Type: text/plain`。プリフライトなし、答えは見ない）。本文は 1KB まで。
+
+```json
+{ "ref": "t.co", "src": "x", "lang": "ja" }
+```
+
+- `ref`：よそのサイトから来たときの、そのサイトのドメイン。直接開いた・サイトの中から来たときは `null`
+- `src`：URL の `utm_source`。なければ `null`
+- `lang`：画面の言語（`ja` か `en`）
+- 答えはいつも 204（本文なし）。形がおかしければ 400、大きすぎれば 413
+- 送らないとき：Do Not Track / Global Privacy Control を選んでいる、自動操作のブラウザ、などは画面の側で送らない（`shouldCount`）
+- サーバーは、`https://` で始まる許したオリジン以外とボットは数えない。IP アドレスは残さず、その月だけの秘密の値と User-Agent を混ぜたハッシュにして、1 か月の中での人数だけを数える
+
 ## `POST {URL}/review`
 
 `Content-Type: application/json`。本文は 300KB まで。

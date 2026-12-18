@@ -224,6 +224,55 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
   throw new CloudError(code, typeof body?.resetAt === "string" ? body.resetAt : undefined);
 }
 
+/**
+ * 開かれたことを 1 回だけ知らせる（docs/cloud-api.md の `POST {URL}/pv`）。
+ * 送るのは参照元のドメイン・URL の utm_source・画面の言語だけ。Cookie も、端末に残す ID も使わない。
+ * sendBeacon の text/plain は CORS のプリフライトがいらず、答えも待たない（ページの表示を遅らせない）。
+ */
+export function countVisit() {
+  if (!CLOUD_URL || !shouldCount(navigator, location)) return;
+  const body = JSON.stringify({
+    ref: refHost(document.referrer, location.host),
+    src: new URLSearchParams(location.search).get("utm_source"),
+    lang: useLang.getState().lang,
+  });
+  try {
+    navigator.sendBeacon(`${CLOUD_URL}/pv`, new Blob([body], { type: "text/plain" }));
+  } catch {
+    // 数えられなくても、画面は困らない
+  }
+}
+
+/** よそのサイトから来たときだけ、そのサイトのドメイン。 */
+function refHost(referrer: string, self: string): string | null {
+  try {
+    const host = new URL(referrer).host;
+    return host && host !== self ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+const VISIT_KEY = "hozo-visit-counted";
+
+/**
+ * この訪問を数えてよいか。Do Not Track・Global Privacy Control が有効なら送らない（README の約束）。
+ * 自動で動かしているブラウザ（テスト）と、https でないページ（手元の確認）も数えない。
+ * 同じタブで開き直したときは、最初の 1 回だけ数える。
+ */
+export function shouldCount(nav: Navigator, loc: Location): boolean {
+  const privacy = nav as Navigator & { globalPrivacyControl?: boolean };
+  if (privacy.globalPrivacyControl === true || nav.doNotTrack === "1") return false;
+  if (nav.webdriver || loc.protocol !== "https:") return false;
+  try {
+    if (sessionStorage.getItem(VISIT_KEY)) return false;
+    sessionStorage.setItem(VISIT_KEY, "1");
+  } catch {
+    // 使えない環境では、開くたびに数える
+  }
+  return true;
+}
+
 /** ログインしている人と、今日あと何回使えるか。 */
 export async function loadMe() {
   try {

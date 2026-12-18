@@ -29,6 +29,17 @@ and get CloudFormation, CDK (TypeScript) and Terraform out of it.
 Hozo only writes code. It never deploys anything and never talks to your AWS account. Review the
 generated code before you deploy it yourself.
 
+## Privacy
+
+The demo at unz47.github.io/hozo counts visits on its own server, with no cookies and no
+third-party analytics. When the page opens it sends one request with the referring site's domain,
+the `utm_source` from the URL and the UI language. The server adds mobile or desktop and a
+visitor hash made from a secret that changes every month, your IP address and your browser's
+User-Agent. The IP address itself is not stored, and the hash cannot be followed from one month
+to the next. Records are deleted after 13 months. Nothing is sent if your browser has Do Not
+Track or Global Privacy Control turned on, and builds without `VITE_HOZO_CLOUD_URL` (including
+local ones) send nothing. Your diagrams never leave your browser unless you use the AI review.
+
 ## Status
 
 Early. The editor works end to end, but the generated code and the saved diagram format may
