@@ -114,7 +114,7 @@ resource "awscc_dynamodb_table" "table1" {
     stream_view_type = "NEW_AND_OLD_IMAGES"
   }
 
-  # データを守る：このリソースを消そうとすると、Terraform が止める
+  # データを守る：消す計画は Terraform が止める。ただし、このブロックごと消すと実物も消える（残すなら removed ブロック）
   lifecycle {
     prevent_destroy = true
   }
@@ -140,7 +140,7 @@ resource "awscc_dynamodb_table" "table2" {
     write_capacity_units = 5
   }
 
-  # データを守る：このリソースを消そうとすると、Terraform が止める
+  # データを守る：消す計画は Terraform が止める。ただし、このブロックごと消すと実物も消える（残すなら removed ブロック）
   lifecycle {
     prevent_destroy = true
   }
@@ -177,7 +177,7 @@ resource "awscc_s3_bucket" "bucket1" {
 
   depends_on = [awscc_lambda_permission.bucket1_to_function1_permission]
 
-  # データを守る：このリソースを消そうとすると、Terraform が止める
+  # データを守る：消す計画は Terraform が止める。ただし、このブロックごと消すと実物も消える（残すなら removed ブロック）
   lifecycle {
     prevent_destroy = true
   }

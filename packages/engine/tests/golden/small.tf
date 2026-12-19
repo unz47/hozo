@@ -63,7 +63,7 @@ resource "awscc_dynamodb_table" "table1" {
   ])
   billing_mode = "PAY_PER_REQUEST"
 
-  # データを守る：このリソースを消そうとすると、Terraform が止める
+  # データを守る：消す計画は Terraform が止める。ただし、このブロックごと消すと実物も消える（残すなら removed ブロック）
   lifecycle {
     prevent_destroy = true
   }

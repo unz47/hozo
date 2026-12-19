@@ -651,9 +651,9 @@ pub fn emit(params: &[(String, Val)], resources: &[Resource], en: bool, region: 
                 w.push(format!(
                     "  # {}",
                     if en {
-                        "Keeps the data: Terraform stops instead of deleting this resource"
+                        "Keeps the data: Terraform refuses plans that destroy it. Deleting this block still destroys it (use a removed block to keep it)"
                     } else {
-                        "データを守る：このリソースを消そうとすると、Terraform が止める"
+                        "データを守る：消す計画は Terraform が止める。ただし、このブロックごと消すと実物も消える（残すなら removed ブロック）"
                     }
                 ));
                 w.push("  lifecycle {".into());
