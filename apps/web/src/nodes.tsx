@@ -376,8 +376,9 @@ export function CordLine(props: ConnectionLineComponentProps<HNode>) {
     let gy = 0;
     const p = s.props;
     if (p.connectionStatus === "invalid" && p.toNode && p.toHandle) {
-      const hx = p.toNode.internals.positionAbsolute.x + p.toHandle.x + p.toHandle.width / 2;
-      const hy = p.toNode.internals.positionAbsolute.y + p.toHandle.y + p.toHandle.height / 2;
+      // toHandle の x, y は、React Flow がもう穴の中心の絶対座標にしてある
+      const hx = p.toHandle.x;
+      const hy = p.toHandle.y;
       const dx = p.toX - hx;
       const dy = p.toY - hy;
       const d = Math.hypot(dx, dy) || 1;
