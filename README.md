@@ -36,9 +36,11 @@ third-party analytics. When the page opens it sends one request with the referri
 the `utm_source` from the URL and the UI language. The server adds mobile or desktop and a
 visitor hash made from a secret that changes every month, your IP address and your browser's
 User-Agent. The IP address itself is not stored, and the hash cannot be followed from one month
-to the next. Records are deleted after 13 months. Nothing is sent if your browser has Do Not
-Track or Global Privacy Control turned on, and builds without `VITE_HOZO_CLOUD_URL` (including
-local ones) send nothing. Your diagrams never leave your browser unless you use the AI review.
+to the next (months are counted in UTC). Records are deleted after 13 months. Nothing is sent if
+your browser has Do Not Track or Global Privacy Control turned on, from automated browsers, or
+from pages not served over https, and builds without `VITE_HOZO_CLOUD_URL` (including local
+ones) send nothing. To count a tab only once, the page keeps a one-line flag in that tab's
+`sessionStorage`; it is not an ID and goes away when the tab is closed. Your diagrams never leave your browser unless you use the AI review.
 
 ## Status
 
