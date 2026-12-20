@@ -200,6 +200,33 @@ fn scope_only_touches_that_box() {
 }
 
 #[test]
+fn scoped_subnet_stays_inside_its_vpc() {
+    let mut vpc = boxed("vpc", None, 0.0, 0.0, (240.0, 160.0));
+    vpc.w = 600.0;
+    let mut sub = boxed("sub", Some("vpc"), PAD_X, PAD_TOP, (200.0, 120.0));
+    sub.w = 560.0;
+    let input = Input {
+        nodes: vec![
+            vpc,
+            sub,
+            piece("a", Some("sub"), 20.0, 50.0),
+            piece("b", Some("sub"), 220.0, 50.0),
+            piece("c", Some("sub"), 20.0, 150.0),
+            piece("d", Some("sub"), 220.0, 150.0),
+        ],
+        edges: vec![link("a", "b"), link("b", "c"), link("c", "d")],
+        scope: Some("sub".into()),
+    };
+    let out = layout(&input);
+    let at = by_id(&out);
+    let (vpc, sub) = (&at["vpc"], &at["sub"]);
+    assert_eq!((vpc.x, vpc.y), (0.0, 0.0));
+    assert!(sub.w > 560.0, "the subnet grows to fit a→b→c→d");
+    assert!(sub.x + sub.w + PAD_X <= vpc.w);
+    assert!(sub.y + sub.h + PAD_BOTTOM <= vpc.h);
+}
+
+#[test]
 fn empty_box_keeps_its_size() {
     let input = Input {
         nodes: vec![boxed("vpc", None, 0.0, 0.0, (240.0, 160.0))],

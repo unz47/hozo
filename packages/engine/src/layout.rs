@@ -23,7 +23,7 @@ const SWEEPS: usize = 6;
 pub struct Input {
     pub nodes: Vec<Item>,
     pub edges: Vec<Link>,
-    /// 箱の id を渡すと、その箱の中だけを整える（箱の位置は変えない）
+    /// 箱の id を渡すと、その箱の中だけを整える（箱の位置は変えない。はみ出すなら外の箱を広げる）
     pub scope: Option<String>,
 }
 
@@ -126,6 +126,13 @@ pub fn layout(input: &Input) -> Vec<Placed> {
             cx.fit_box(s);
             let mut out = Vec::new();
             cx.collect(s, &mut out);
+            // 中が広がって外の箱からはみ出すなら、外の箱を広げる（狭めはしない）
+            let mut up = cx.parent[s];
+            while let Some(a) = up {
+                cx.grow_to_fit(a);
+                out.push(cx.placed(a));
+                up = cx.parent[a];
+            }
             out
         }
         None => {
@@ -194,6 +201,21 @@ impl Ctx<'_> {
         } else {
             self.size[b] = (self.size[b].0.max(it.min_w), self.size[b].1.max(it.min_h));
         }
+    }
+
+    /// 箱を、直下の中身が余白ごと収まるまで広げる。位置と、いまより小さくはしない
+    fn grow_to_fit(&mut self, b: usize) {
+        let (mut w, mut h) = self.size[b];
+        for &k in self
+            .children
+            .get(&Some(b))
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+        {
+            w = w.max(self.pos[k].0 + self.size[k].0 + PAD_X);
+            h = h.max(self.pos[k].1 + self.size[k].1 + PAD_BOTTOM);
+        }
+        self.size[b] = (w, h);
     }
 
     /// その部品の祖先のうち、`level` の直下にあるもの（`level` の外なら None）
