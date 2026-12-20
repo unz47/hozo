@@ -369,7 +369,9 @@ export function CordLine(props: ConnectionLineComponentProps<HNode>) {
 
   const step = (t: number) => {
     const s = sim.current;
-    const dt = Math.min((t - s.last) / 1000 || 1 / 60, 1 / 30);
+    // 最初のフレームの時刻は、始めた時刻より前のことがある。そのときは 1 フレーム分とみなす
+    const raw = (t - s.last) / 1000;
+    const dt = raw > 0 ? Math.min(raw, 1 / 30) : 1 / 60;
     s.last = t;
     // はまらない穴の近くでは、線の先を少し押し返す
     let gx = 0;
