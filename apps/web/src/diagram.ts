@@ -56,6 +56,33 @@ export function replaceDiagram(next: Snap) {
   s.commit(before);
 }
 
+/**
+ * URL の ?example=<名前> で指定された見本の図の名前（なければ null）。
+ * 読んだら URL から外し、読みこみなおしたときに利用者の変更を見本で上書きしないようにする。
+ */
+export function takeExampleName(): string | null {
+  const url = new URL(location.href);
+  const name = url.searchParams.get("example");
+  if (name === null) return null;
+  url.searchParams.delete("example");
+  history.replaceState(history.state, "", url);
+  return /^[a-z0-9-]{1,40}$/.test(name) ? name : null;
+}
+
+/** 見本の図（public/examples/<名前>.json）を取ってくる。読めないときは、理由を返す。 */
+export async function fetchExample(name: string): Promise<Snap | { error: string }> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}examples/${name}.json`);
+    // 開発用のサーバーは、ないファイルにも index.html を返すので、JSON かどうかも見る
+    if (!res.ok || !res.headers.get("content-type")?.includes("json")) {
+      return { error: "見本の図が見つかりません" };
+    }
+    return readDiagram(await res.text());
+  } catch {
+    return { error: "見本の図が見つかりません" };
+  }
+}
+
 /** ブラウザに覚えている図（なければ null）。 */
 export function rememberedDiagram(): Snap | null {
   try {

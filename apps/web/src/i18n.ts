@@ -198,6 +198,7 @@ const EN: Record<string, string> = {
   "図を diagram.json に保存しました": "Saved the diagram as diagram.json",
   図を開けませんでした: "Could not open the diagram",
   "{name} を開きました": "Opened {name}",
+  見本の図が見つかりません: "There is no example with that name",
   "新しい図にしました（元に戻すで戻せます）":
     "Started a new diagram (Undo brings the old one back)",
   図のファイルではありません: "This is not a diagram file",

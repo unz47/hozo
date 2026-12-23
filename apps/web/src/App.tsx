@@ -12,10 +12,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Dock, useDockSide } from "./Dock";
 import {
   diagramText,
+  fetchExample,
   readDiagram,
   rememberDiagram,
   rememberedDiagram,
   replaceDiagram,
+  takeExampleName,
 } from "./diagram";
 import { engineTiming } from "./engine";
 import { absOf, sizeOf } from "./geometry";
@@ -60,6 +62,8 @@ if (!new URLSearchParams(location.search).has("n")) {
   if (saved) useStore.setState({ nodes: saved.nodes, edges: saved.edges as Edge[] });
 }
 rememberDiagram();
+// ?example=<名前> の見本は、画面ができてから読む（前の図には undo で戻れる）
+let pendingExample = takeExampleName();
 
 /** まだ使われていない部品の ID。 */
 function freshId(kind: PartKind) {
@@ -328,6 +332,21 @@ export function App() {
     requestAnimationFrame(() => fitVisible(300));
     st().say(t("{name} を開きました", { name: file.name }), "ok");
   };
+  useEffect(() => {
+    const name = pendingExample;
+    pendingExample = null;
+    if (!name) return;
+    fetchExample(name).then((read) => {
+      if ("error" in read) {
+        st().say(`${t("図を開けませんでした")}：${t(read.error)}`, "no");
+        return;
+      }
+      drag.flush();
+      replaceDiagram(read);
+      requestAnimationFrame(() => fitVisible(300));
+      st().say(t("{name} を開きました", { name }), "ok");
+    });
+  });
   const newDiagram = () => {
     drag.flush();
     replaceDiagram({ nodes: [], edges: [] });

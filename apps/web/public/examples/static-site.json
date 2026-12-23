@@ -1,0 +1,128 @@
+{
+  "kind": "diagram",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "visitor",
+      "type": "piece",
+      "position": {
+        "x": 40,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "user",
+        "props": {
+          "name": ""
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "dns",
+      "type": "piece",
+      "position": {
+        "x": 292,
+        "y": 40
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "route53",
+        "props": {
+          "name": "",
+          "domain": "example.com"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "waf",
+      "type": "piece",
+      "position": {
+        "x": 292,
+        "y": 148
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "waf",
+        "props": {
+          "name": "",
+          "managed": true
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "cdn",
+      "type": "piece",
+      "position": {
+        "x": 544,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "cloudfront",
+        "props": {
+          "name": "",
+          "https": true,
+          "price": "すべて"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "site",
+      "type": "piece",
+      "position": {
+        "x": 796,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "s3",
+        "props": {
+          "name": "",
+          "versioning": false,
+          "block": true
+        },
+        "show": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "visitor>dns",
+      "source": "visitor",
+      "target": "dns",
+      "type": "cord"
+    },
+    {
+      "id": "dns>cdn",
+      "source": "dns",
+      "target": "cdn",
+      "type": "cord"
+    },
+    {
+      "id": "waf>cdn",
+      "source": "waf",
+      "target": "cdn",
+      "type": "cord"
+    },
+    {
+      "id": "cdn>site",
+      "source": "cdn",
+      "target": "site",
+      "type": "cord"
+    }
+  ]
+}

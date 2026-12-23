@@ -1,0 +1,182 @@
+{
+  "kind": "diagram",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "sensors",
+      "type": "piece",
+      "position": {
+        "x": 40,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "device",
+        "props": {
+          "name": "",
+          "type": "ブラウザ"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "ingest",
+      "type": "piece",
+      "position": {
+        "x": 292,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "apigw",
+        "props": {
+          "name": "",
+          "type": "HTTP",
+          "auth": "なし"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "stream",
+      "type": "piece",
+      "position": {
+        "x": 544,
+        "y": 94
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "kinesis",
+        "props": {
+          "name": "",
+          "mode": "オンデマンド"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "alerts",
+      "type": "piece",
+      "position": {
+        "x": 796,
+        "y": 40
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "lambda",
+        "props": {
+          "name": "",
+          "runtime": "nodejs22.x",
+          "memory": "128",
+          "timeout": "3"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "latest",
+      "type": "piece",
+      "position": {
+        "x": 1048,
+        "y": 40
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "dynamodb",
+        "props": {
+          "name": "",
+          "pk": "id",
+          "billing": "オンデマンド"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "archive",
+      "type": "piece",
+      "position": {
+        "x": 796,
+        "y": 148
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "firehose",
+        "props": {
+          "name": "",
+          "buffer": "300"
+        },
+        "show": []
+      }
+    },
+    {
+      "id": "lake",
+      "type": "piece",
+      "position": {
+        "x": 1048,
+        "y": 148
+      },
+      "width": 180,
+      "height": 72,
+      "zIndex": 2,
+      "data": {
+        "kind": "s3",
+        "props": {
+          "name": "",
+          "versioning": false,
+          "block": true
+        },
+        "show": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "sensors>ingest",
+      "source": "sensors",
+      "target": "ingest",
+      "type": "cord"
+    },
+    {
+      "id": "ingest>stream",
+      "source": "ingest",
+      "target": "stream",
+      "type": "cord"
+    },
+    {
+      "id": "stream>alerts",
+      "source": "stream",
+      "target": "alerts",
+      "type": "cord"
+    },
+    {
+      "id": "alerts>latest",
+      "source": "alerts",
+      "target": "latest",
+      "type": "cord"
+    },
+    {
+      "id": "stream>archive",
+      "source": "stream",
+      "target": "archive",
+      "type": "cord"
+    },
+    {
+      "id": "archive>lake",
+      "source": "archive",
+      "target": "lake",
+      "type": "cord"
+    }
+  ]
+}
