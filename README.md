@@ -5,6 +5,14 @@ and get CloudFormation, CDK (TypeScript) and Terraform out of it.
 
 **Try it in the browser: https://unz47.github.io/hozo/** (nothing to install, no sign-in)
 
+Or open a common architecture and change it:
+[static site](https://unz47.github.io/hozo/?example=static-site) ·
+[serverless API](https://unz47.github.io/hozo/?example=serverless-api) ·
+[three-tier web app](https://unz47.github.io/hozo/?example=three-tier) ·
+[SNS/SQS fan-out](https://unz47.github.io/hozo/?example=fan-out) ·
+[streaming ingest](https://unz47.github.io/hozo/?example=stream) ·
+[generative AI chat](https://unz47.github.io/hozo/?example=genai-chat)
+
 ![Drawing a line from Lambda to DynamoDB: it snaps in, and the IAM policy and environment variable light up in the code panel. A line from S3 to DynamoDB is rejected with the reason and a fix.](docs/media/snap.gif)
 
 ![Pressing Tidy: parts spring into a left-to-right layout and the VPC and subnet boxes fit their contents.](docs/media/tidy.gif)
