@@ -1752,3 +1752,85 @@ button {
   width: 140px;
   padding: 0 6px;
 }
+
+/* 感想を送る窓（Feedback.tsx） */
+.feedback {
+  width: min(28rem, calc(100vw - 2 * var(--aurora-space-md)));
+  padding: var(--aurora-space-md);
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-overlay);
+  background: var(--aurora-color-bg-raised);
+  color: var(--aurora-color-text-primary);
+}
+.feedback::backdrop {
+  background: color-mix(in srgb, var(--aurora-color-bg-base) 60%, transparent);
+}
+.feedback h2 {
+  margin: 0 0 var(--aurora-space-xs);
+  font-size: var(--aurora-text-body-size);
+  font-weight: var(--aurora-font-weight-semibold);
+}
+.feedback p {
+  margin: 0 0 var(--aurora-space-sm);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.feedback textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: var(--aurora-space-xs) var(--aurora-space-sm);
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+  font-size: var(--aurora-text-body-sm-size);
+}
+.feedback textarea:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 1px;
+}
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-sm);
+  margin-top: var(--aurora-space-sm);
+}
+.feedback-count {
+  margin-right: auto;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* 窓は上の帯の中にあるので、帯のアイコンのボタンの形を打ち消す */
+.feedback-actions button {
+  width: auto;
+  height: 28px;
+  padding: 0 var(--aurora-space-sm);
+  white-space: nowrap;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  color: var(--aurora-color-text-primary);
+}
+.feedback-actions button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.feedback-actions button:disabled {
+  opacity: var(--aurora-opacity-disabled);
+  cursor: default;
+}
+.feedback-actions button.ai-primary {
+  border-color: var(--accent);
+  background: var(--accent-faint);
+}
+.feedback-actions button.ai-primary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.feedback-actions button.ai-link {
+  border: 0;
+  color: var(--aurora-color-text-muted);
+}
+.feedback-actions button.ai-link:hover {
+  color: var(--aurora-color-text-primary);
+}

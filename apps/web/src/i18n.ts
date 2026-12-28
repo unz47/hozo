@@ -198,6 +198,15 @@ const EN: Record<string, string> = {
   "図を diagram.json に保存しました": "Saved the diagram as diagram.json",
   図を開けませんでした: "Could not open the diagram",
   "{name} を開きました": "Opened {name}",
+  感想を送る: "Send feedback",
+  感想: "Feedback",
+  "書いた文だけが届きます。図は送りません。返信はできません。":
+    "Only the text you write is sent. Your diagram is not. We can't reply.",
+  "使いにくかったところ、ほしい部品など": "What was hard to use, parts you want, anything",
+  送信する: "Send",
+  "感想を送りました。ありがとうございます": "Thanks, your feedback was sent",
+  今日はこれ以上送れません: "You can't send more today",
+  送れませんでした: "Could not send",
   見本の図が見つかりません: "There is no example with that name",
   "新しい図にしました（元に戻すで戻せます）":
     "Started a new diagram (Undo brings the old one back)",

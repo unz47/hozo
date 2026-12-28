@@ -20,6 +20,7 @@ import {
   takeExampleName,
 } from "./diagram";
 import { engineTiming } from "./engine";
+import { Feedback } from "./Feedback";
 import { absOf, sizeOf } from "./geometry";
 import { useLang, useT } from "./i18n";
 import {
@@ -447,6 +448,7 @@ export function App() {
             <PanelIcon side={dockSide} shown={!hidden.right} />
           </button>
           <span className="sep" />
+          <Feedback />
           <button
             type="button"
             onClick={toggleMute}

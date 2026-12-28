@@ -50,6 +50,8 @@ from pages not served over https, and builds without `VITE_HOZO_CLOUD_URL` (incl
 ones) send nothing. To count a tab only once, the page keeps a one-line flag in that tab's
 `sessionStorage`; it is not an ID and goes away when the tab is closed. Your diagrams never leave your browser unless you use the AI review.
 
+If you use **Send feedback**, the text you write and the UI language are sent and kept for 13 months, then deleted. Only the maintainer reads it. The IP address is not stored with it; to stop flooding, the same monthly visitor hash is used as a counter for 3 days.
+
 ## Status
 
 Early. The editor works end to end, but the generated code and the saved diagram format may
