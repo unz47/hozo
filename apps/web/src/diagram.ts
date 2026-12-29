@@ -2,16 +2,18 @@
 //
 // ファイルの形：{ "kind": "diagram", "version": 1, "nodes": [...], "edges": [...] }
 // 部品と線は、undo の控え（Snap）と同じ形。位置・大きさ・入れ子・項目・詳細設計の値が入る。
+// ペンの書きこみがあれば "ink" に入れる（なければ書かない。古い版で開いても、書きこみが消えるだけ）。
 
 import { PARTS, type PartKind } from "./parts";
-import { type HNode, ordered, type Snap, useStore } from "./store";
+import { type HNode, type Ink, ordered, type Snap, useStore } from "./store";
 
 const KEY = "diagram";
 const VERSION = 1;
 
 export function diagramText(): string {
-  const { nodes, edges } = useStore.getState().snap();
-  return `${JSON.stringify({ kind: "diagram", version: VERSION, nodes, edges }, null, 2)}\n`;
+  const { nodes, edges, ink } = useStore.getState().snap();
+  const doc = { kind: "diagram", version: VERSION, nodes, edges, ...(ink?.length ? { ink } : {}) };
+  return `${JSON.stringify(doc, null, 2)}\n`;
 }
 
 /** ファイルの中身を読む。読めないときは、理由（画面の言葉の鍵）を返す。 */
@@ -22,7 +24,13 @@ export function readDiagram(text: string): Snap | { error: string } {
   } catch {
     return { error: "JSON として読めません" };
   }
-  const d = doc as { kind?: unknown; version?: unknown; nodes?: unknown; edges?: unknown };
+  const d = doc as {
+    kind?: unknown;
+    version?: unknown;
+    nodes?: unknown;
+    edges?: unknown;
+    ink?: unknown;
+  };
   if (d?.kind !== "diagram" || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) {
     return { error: "図のファイルではありません" };
   }
@@ -45,14 +53,29 @@ export function readDiagram(text: string): Snap | { error: string } {
   const fixed = nodes.map((n) =>
     n.parentId && !ids.has(n.parentId) ? { ...n, parentId: undefined } : n,
   );
-  return { nodes: ordered(fixed), edges };
+  return { nodes: ordered(fixed), edges, ink: readInk(d.ink) };
+}
+
+/** 書きこみを読む。形の違うものは捨てる（図そのものは開ける）。 */
+function readInk(raw: unknown): Ink[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (k): k is Ink =>
+        typeof k?.id === "string" &&
+        Array.isArray(k.d) &&
+        k.d.length >= 4 &&
+        k.d.length % 2 === 0 &&
+        k.d.every((v: unknown) => typeof v === "number" && Number.isFinite(v)),
+    )
+    .map((k) => ({ id: k.id, d: k.d }));
 }
 
 /** 図を置きかえる。undo で前の図に戻せる。 */
 export function replaceDiagram(next: Snap) {
   const s = useStore.getState();
   const before = s.snap();
-  useStore.setState({ nodes: next.nodes, edges: next.edges as never });
+  useStore.setState({ nodes: next.nodes, edges: next.edges as never, ink: next.ink ?? [] });
   s.commit(before);
 }
 
@@ -100,7 +123,7 @@ export function rememberDiagram() {
   let timer = 0;
   let last = "";
   return useStore.subscribe((s, prev) => {
-    if (s.nodes === prev.nodes && s.edges === prev.edges) return;
+    if (s.nodes === prev.nodes && s.edges === prev.edges && s.ink === prev.ink) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       const text = diagramText();

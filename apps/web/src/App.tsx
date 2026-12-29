@@ -31,6 +31,7 @@ import {
   OpenIcon,
   PanelIcon,
   PartIcon,
+  PenIcon,
   RedoIcon,
   SoundOffIcon,
   SoundOnIcon,
@@ -40,6 +41,7 @@ import {
 } from "./icons";
 import { BoxNode, CordEdge, CordLine, NoteNode, PieceNode, Retract } from "./nodes";
 import { Pane } from "./Pane";
+import { InkLayer, PenPad } from "./Pen";
 import { canConnect, GROUPS, PARTS, type PartKind } from "./parts";
 import { perf } from "./perf";
 import { knock, setMuted, unlockAudio } from "./sound";
@@ -60,7 +62,9 @@ let serial = 100;
 // 前に開いていた図を戻し、このあとの変更をブラウザに覚えていく（計測用の ?n= のときは戻さない）
 if (!new URLSearchParams(location.search).has("n")) {
   const saved = rememberedDiagram();
-  if (saved) useStore.setState({ nodes: saved.nodes, edges: saved.edges as Edge[] });
+  if (saved) {
+    useStore.setState({ nodes: saved.nodes, edges: saved.edges as Edge[], ink: saved.ink ?? [] });
+  }
 }
 rememberDiagram();
 // ?example=<名前> の見本は、画面ができてから読む（前の図には undo で戻れる）
@@ -88,6 +92,7 @@ export function App() {
   const theme = override ?? system;
   const toast = useStore((s) => s.toast);
   const muted = useStore((s) => s.muted);
+  const pen = useStore((s) => s.pen);
   const drag = useDrag();
   const flow = useReactFlow<HNode, Edge>();
   const beforeDelete = useRef<Snap | null>(null);
@@ -191,8 +196,24 @@ export function App() {
     if (!scope) setTimeout(() => fitVisible(400), 380);
   };
 
+  const togglePen = () => {
+    drag.flush();
+    const on = !st().pen;
+    useStore.setState({ pen: on });
+    if (on) {
+      st().say(
+        t("部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、軽く押すと消えます。"),
+        "info",
+      );
+    }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && st().pen) {
+        useStore.setState({ pen: false });
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey)) return;
       // 文字を打っている欄では、その欄の中の取り消しにまかせる
       const el = e.target as HTMLElement;
@@ -428,6 +449,17 @@ export function App() {
           >
             <TidyIcon />
           </button>
+          <button
+            type="button"
+            onClick={togglePen}
+            aria-pressed={pen}
+            title={t(
+              pen ? "ペンを置く（Esc）" : "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）",
+            )}
+            aria-label={t("ペン")}
+          >
+            <PenIcon />
+          </button>
           <span className="sep" />
           <button
             type="button"
@@ -553,8 +585,10 @@ export function App() {
             size={1.5}
             color="var(--aurora-color-border-default)"
           />
+          <InkLayer />
           <Retract />
         </ReactFlow>
+        {pen && <PenPad flush={drag.flush} />}
         {toast && (
           <output key={toast.n} className="toast">
             {toast.text}

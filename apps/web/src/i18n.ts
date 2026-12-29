@@ -159,6 +159,19 @@ const EN: Record<string, string> = {
   "図を整える（箱を 1 つ選ぶと、その中だけ）":
     "Tidy the diagram (select one box to tidy just its contents)",
   図を整える: "Tidy the diagram",
+  ペン: "Pen",
+  "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）":
+    "Pen (trace between parts to connect, circle parts to box them, or draw)",
+  "ペンを置く（Esc）": "Put the pen down (Esc)",
+  "部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、軽く押すと消えます。":
+    "Trace from one part to another to connect them, or circle parts to put them in a box. Tap a drawing to erase it.",
+  "書きこみとして残しました。": "Kept as a drawing.",
+  "別々の箱にある部品は、まとめて囲めません。":
+    "Parts in different boxes can't be circled together.",
+  "同じ箱の中の部品だけを囲んでください。": "Circle parts that are in the same box.",
+  "もう VPC の中にあります。": "They are already in a VPC.",
+  "もうサブネットの中にあります。": "They are already in a subnet.",
+  "サブネットの箱ごと囲むと、VPC にできます。": "Circle the whole subnet box to make a VPC.",
   "もう整っています。": "Already tidy.",
   部品の一覧: "Parts list",
   部品の一覧を出す: "Show the parts list",

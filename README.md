@@ -30,6 +30,8 @@ Or open a common architecture and change it:
   Step Functions, DynamoDB, S3, RDS, ElastiCache, OpenSearch, EFS, SQS, SNS, EventBridge, Kinesis,
   Data Firehose, SES, WAF, Cognito, Secrets Manager, Bedrock, VPC, subnet and NAT gateway, plus
   users, devices, outside services and notes.
+- **Pen.** Trace from one part to another to connect them, circle parts to put them in a VPC and
+  subnet, or just draw on the diagram. Drawings are saved with the diagram but never reach the code.
 - **One-click tidy.** Lays the diagram out left to right along the connections, fits VPCs and
   subnets to their contents, and springs every part into place. One undo puts it back.
 - Japanese and English UI. Unlimited undo. Diagrams are saved in your browser or as files.

@@ -2,6 +2,7 @@
 // 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci] [--cloud-only]
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
 // --tidy-only：図を整える・パネルを隠す確認だけを流す
+// --pen-only：ペン（なぞってつなぐ・囲んで箱にする・書きこむ）の確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -461,6 +462,103 @@ async function behaviour(browser) {
 }
 
 // 図からコードへ：下のドックに、種類ごとに分かれて出る
+/** ペンで点を順になぞる（画面上の座標）。 */
+async function draw(page, pts) {
+  await page.mouse.move(pts[0].x, pts[0].y);
+  await page.mouse.down();
+  for (const p of pts.slice(1)) await page.mouse.move(p.x, p.y, { steps: 2 });
+  await page.mouse.up();
+  await sleep(450);
+}
+const middle = async (page, id) => {
+  const r = await rect(page, id);
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+/** (x, y) を中心に、半径 r の円を描く点。 */
+const ring = (c, r, n = 36) =>
+  Array.from({ length: n + 1 }, (_, i) => ({
+    x: c.x + Math.cos((i / n) * Math.PI * 2) * r,
+    y: c.y + Math.sin((i / n) * Math.PI * 2) * r,
+  }));
+
+async function pen(browser) {
+  const page = await open(browser);
+  const ink = () => page.evaluate(() => window.__hozo.store.getState().ink.length);
+  await page.getByRole("button", { name: "ペン", exact: true }).click();
+  check("ペン：押すと、描く面がかぶさる", (await page.locator(".pen-pad").count()) === 1);
+
+  // 1. 部品から部品へなぞる → 線でつながる
+  const a = await middle(page, "lambda-1");
+  const b = await middle(page, "dynamodb-1");
+  await draw(page, [a, { x: (a.x + b.x) / 2, y: a.y + 30 }, b]);
+  let s = await state(page);
+  check(
+    "ペン：Lambda から DynamoDB へなぞると、線でつながる",
+    s.edges.includes("lambda-1>dynamodb-1") && (await ink()) === 0,
+    `線 ${s.edges.join(", ")}、書きこみ ${await ink()}`,
+  );
+
+  // 2. つながらない組み合わせ → つながらず、理由が出る。書きこみにもならない
+  await draw(page, [await middle(page, "s3-1"), await middle(page, "dynamodb-1")]);
+  s = await state(page);
+  check(
+    "ペン：S3 から DynamoDB へなぞっても、つながらず理由が出る",
+    s.edges.length === 1 && (await ink()) === 0 && (await page.locator(".toast").count()) === 1,
+  );
+
+  // 3. 何もないところに描く → 書きこみが残る。軽く押すと消え、元に戻すで戻る
+  const free = { x: 1300, y: 630 };
+  await draw(page, [free, { x: free.x + 60, y: free.y + 20 }, { x: free.x + 120, y: free.y - 10 }]);
+  const drawn = await ink();
+  await page.mouse.click(free.x + 60, free.y + 20);
+  await sleep(300);
+  const erased = await ink();
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(300);
+  check(
+    "ペン：何もないところに描くと残り、押すと消え、元に戻すで戻る",
+    drawn === 1 && erased === 0 && (await ink()) === 1,
+    `描いた ${drawn} → 押した ${erased} → 戻した ${await ink()}`,
+  );
+
+  // 4. 箱の外の Lambda を囲む → VPC とサブネットができ、その中に入る
+  await draw(page, ring(await middle(page, "lambda-2"), 115));
+  s = await state(page);
+  const sub = s.nodes["lambda-2"].parent;
+  const vpc = sub ? s.nodes[sub]?.parent : null;
+  check(
+    "ペン：箱の外の Lambda を囲むと、VPC とサブネットの中に入る",
+    !!sub && sub.startsWith("subnet") && !!vpc && vpc.startsWith("vpc") && (await ink()) === 1,
+    `Lambda の箱 ${sub}、その外 ${vpc}`,
+  );
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(300);
+  s = await state(page);
+  check(
+    "ペン：元に戻すと、囲む前に戻る",
+    s.nodes["lambda-2"].parent === null && Object.keys(s.nodes).length === 6,
+  );
+
+  // 5. 箱に入らない部品（S3）を囲む → 書きこみとして残り、理由が出る
+  await draw(page, ring(await middle(page, "s3-1"), 110));
+  s = await state(page);
+  check(
+    "ペン：S3 を囲むと、箱にはならず書きこみとして残る",
+    s.nodes["s3-1"].parent === null && (await ink()) === 2,
+  );
+
+  // 6. 書きこみは図と一緒に覚え、Esc でペンを置く
+  await sleep(600);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("diagram") ?? "{}"));
+  await page.keyboard.press("Escape");
+  await sleep(100);
+  check(
+    "ペン：書きこみは図と一緒に覚え、Esc でペンを置ける",
+    saved.ink?.length === 2 && (await page.locator(".pen-pad").count()) === 0,
+  );
+  await page.close();
+}
+
 async function codegen(browser) {
   const page = await open(browser);
   const code = () => page.locator(".code-scroll").textContent();
@@ -1444,12 +1542,17 @@ try {
     await tidyUp(browser);
     console.log("— パネル —");
     await panels(browser);
+  } else if (process.argv.includes("--pen-only")) {
+    console.log("— ペン —");
+    await pen(browser);
   } else if (process.argv.includes("--cloud-only")) {
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   } else if (!process.argv.includes("--fps-only")) {
     console.log("— 動作の確認 —");
     await behaviour(browser);
+    console.log("— ペン —");
+    await pen(browser);
     console.log("— 図からコードへ —");
     await codegen(browser);
     console.log("— 図のファイル —");
@@ -1461,7 +1564,12 @@ try {
     console.log("— AI レビュー（Hozo Cloud は偽物）—");
     await cloud(browser);
   }
-  if (!ci && !process.argv.includes("--cloud-only") && !process.argv.includes("--tidy-only")) {
+  if (
+    !ci &&
+    !process.argv.includes("--cloud-only") &&
+    !process.argv.includes("--tidy-only") &&
+    !process.argv.includes("--pen-only")
+  ) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
     for (const n of [0, 60, 200]) await fps(browser, n);
     await fps(browser, 200, 4);

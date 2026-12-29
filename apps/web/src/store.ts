@@ -12,6 +12,12 @@ import {
 
 export type HNode = Node<PartData, "piece" | "box" | "note">;
 
+/** ペンで描いた書きこみ。d はキャンバス上の座標を x, y, x, y… と並べたもの。コードには出さない。 */
+export interface Ink {
+  id: string;
+  d: number[];
+}
+
 /** 詳細を書きかえる。部品に表示する項目の数が変われば、そのぶんだけ部品の高さを変える（手で広げたぶんは残す）。 */
 export function withData(n: HNode, data: PartData): HNode {
   if (n.type !== "piece") return { ...n, data };
@@ -30,6 +36,7 @@ const reselect = (next: HNode[], now: HNode[]): HNode[] => {
 export interface Snap {
   nodes: HNode[];
   edges: Edge[];
+  ink?: Ink[];
 }
 
 export type FxKind = "pop" | "shake" | "drop";
@@ -37,6 +44,9 @@ export type FxKind = "pop" | "shake" | "drop";
 interface State {
   nodes: HNode[];
   edges: Edge[];
+  ink: Ink[];
+  /** ペンを持っているか（なぞってつなぐ・囲んで箱にする・書きこむ）。 */
+  pen: boolean;
   past: Snap[];
   future: Snap[];
   /** 部品ごとの演出。n が変わるたびに 1 回再生する。 */
@@ -124,6 +134,8 @@ const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b);
 export const useStore = create<State>((set, get) => ({
   nodes: initialNodes(),
   edges: [],
+  ink: [],
+  pen: false,
   past: [],
   future: [],
   fx: {},
@@ -144,6 +156,7 @@ export const useStore = create<State>((set, get) => ({
       type: e.type,
       ...(e.data ? { data: e.data } : {}),
     })),
+    ink: get().ink,
   }),
   commit: (before) => {
     if (same(before, get().snap())) return;
@@ -158,6 +171,7 @@ export const useStore = create<State>((set, get) => ({
       future: [...future, snap()],
       nodes: reselect(prev.nodes, get().nodes),
       edges: prev.edges,
+      ink: prev.ink ?? [],
     });
   },
   redo: () => {
@@ -169,6 +183,7 @@ export const useStore = create<State>((set, get) => ({
       past: [...past, snap()],
       nodes: reselect(next.nodes, get().nodes),
       edges: next.edges,
+      ink: next.ink ?? [],
     });
   },
   play: (ids, kind) =>
