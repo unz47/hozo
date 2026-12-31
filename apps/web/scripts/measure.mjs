@@ -991,8 +991,7 @@ async function presets(browser) {
   await thumbs.nth(5).waitFor({ timeout: 5000 });
   check(
     "見本：新しい図の窓に、空の図と 6 つの見本が縮図つきで並ぶ",
-    (await page.locator(".presets .preset").count()) === 7 &&
-      (await thumbs.count()) === 6,
+    (await page.locator(".presets .preset").count()) === 7 && (await thumbs.count()) === 6,
   );
   await page.keyboard.press("Escape");
   await sleep(200);

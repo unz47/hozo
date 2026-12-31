@@ -67,7 +67,15 @@ function Thumb({ snap }: { snap: Snap }) {
       {rects
         .filter((r) => !r.box)
         .map((r) => (
-          <rect key={r.id} className="thumb-part" x={r.x} y={r.y} width={r.w} height={r.h} rx={12} />
+          <rect
+            key={r.id}
+            className="thumb-part"
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={r.h}
+            rx={12}
+          />
         ))}
     </svg>
   );
