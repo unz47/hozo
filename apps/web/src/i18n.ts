@@ -156,8 +156,6 @@ const EN: Record<string, string> = {
   元に戻す: "Undo",
   "やり直す（⇧⌘Z）": "Redo (⇧⌘Z)",
   やり直す: "Redo",
-  "図を整える（箱を 1 つ選ぶと、その中だけ）":
-    "Tidy the diagram (select one box to tidy just its contents)",
   図を整える: "Tidy the diagram",
   ペン: "Pen",
   "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）":
@@ -221,6 +219,14 @@ const EN: Record<string, string> = {
   今日はこれ以上送れません: "You can't send more today",
   送れませんでした: "Could not send",
   見本の図が見つかりません: "There is no example with that name",
+  全体を表示: "Fit to screen",
+  ペンで描く: "Draw with the pen",
+  ペンを置く: "Put the pen down",
+  削除: "Delete",
+  選んだものを削除: "Delete selected",
+  この箱の中を整える: "Tidy inside this box",
+  図全体を整える: "Tidy the whole diagram",
+  線を外す: "Remove the line",
   "{name} を開きました（元に戻すで戻せます）": "Opened {name} (Undo brings the old one back)",
   "空の図か、見本から始めます。今の図は、元に戻すで戻せます。":
     "Start empty or from an example. Undo brings your current diagram back.",

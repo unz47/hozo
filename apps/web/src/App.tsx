@@ -35,9 +35,9 @@ import {
   SoundOffIcon,
   SoundOnIcon,
   SunIcon,
-  TidyIcon,
   UndoIcon,
 } from "./icons";
+import { ContextMenu, type MenuItem, openMenu } from "./Menu";
 import { NewDiagram } from "./NewDiagram";
 import { BoxNode, CordEdge, CordLine, NoteNode, PieceNode, Retract } from "./nodes";
 import { Pane } from "./Pane";
@@ -184,11 +184,9 @@ export function App() {
     });
   };
 
-  /** 図を整える。箱を 1 つだけ選んでいれば、その箱の中だけ。 */
-  const tidyUp = () => {
+  /** 図を整える。箱の ID を渡せば、その箱の中だけ。 */
+  const tidyUp = (scope?: string) => {
     drag.flush();
-    const picked = st().nodes.filter((n) => n.selected);
-    const scope = picked.length === 1 && picked[0].type === "box" ? picked[0].id : undefined;
     const moved = tidy(scope);
     if (moved === false) st().say(t("もう整っています。"), "info");
     if (!moved) return;
@@ -208,10 +206,58 @@ export function App() {
     }
   };
 
+  // 右クリックのメニューの項目。押したもの（何もないところ・箱・部品・線）で変える
+  const paneItems = (): MenuItem[] => [
+    { label: t("図を整える"), run: () => tidyUp() },
+    { label: t("全体を表示"), run: () => fitVisible(300) },
+    null,
+    { label: t(st().pen ? "ペンを置く" : "ペンで描く"), run: togglePen },
+  ];
+  const nodeItems = (node: HNode): MenuItem[] => {
+    // 選んでいる部品の上で開いたら、選んでいるものすべてが相手
+    const picked = node.selected ? st().nodes.filter((n) => n.selected) : [node];
+    const remove: MenuItem = {
+      label: t(picked.length > 1 ? "選んだものを削除" : "削除"),
+      hint: "⌫",
+      keys: "Backspace",
+      run: () => flow.deleteElements({ nodes: picked }),
+    };
+    if (node.type !== "box" || picked.length > 1) return [remove];
+    return [
+      { label: t("この箱の中を整える"), run: () => tidyUp(node.id) },
+      { label: t("図全体を整える"), run: () => tidyUp() },
+      null,
+      remove,
+    ];
+  };
+  const menuAt = (e: React.MouseEvent | MouseEvent, items: MenuItem[]) => {
+    e.preventDefault();
+    drag.flush();
+    openMenu({ x: e.clientX, y: e.clientY, items });
+  };
+  // キーボード（Shift+F10・メニューキー）では、選んでいるものか、キャンバスのまんなかで開く
+  const menuKey = useRef(() => {});
+  menuKey.current = () => {
+    const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const picked = st().nodes.filter((n) => n.selected);
+    openMenu({
+      x: pane ? pane.left + pane.width / 2 : innerWidth / 2,
+      y: pane ? pane.top + pane.height / 2 : innerHeight / 2,
+      items: picked.length ? nodeItems(picked[0]) : paneItems(),
+    });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && st().pen) {
         useStore.setState({ pen: false });
+        return;
+      }
+      if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+        const el = e.target as HTMLElement;
+        if (el.matches("textarea, input, select, .ctx *")) return;
+        e.preventDefault();
+        menuKey.current();
         return;
       }
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -440,14 +486,6 @@ export function App() {
           </button>
           <button
             type="button"
-            onClick={tidyUp}
-            title={t("図を整える（箱を 1 つ選ぶと、その中だけ）")}
-            aria-label={t("図を整える")}
-          >
-            <TidyIcon />
-          </button>
-          <button
-            type="button"
             onClick={togglePen}
             aria-pressed={pen}
             title={t(
@@ -575,6 +613,28 @@ export function App() {
           minZoom={0.4}
           maxZoom={1.6}
           deleteKeyCode={["Backspace", "Delete"]}
+          onPaneContextMenu={(e) => menuAt(e, paneItems())}
+          onNodeContextMenu={(e, node) => menuAt(e, nodeItems(node))}
+          onSelectionContextMenu={(e, picked) =>
+            menuAt(e, [
+              {
+                label: t("選んだものを削除"),
+                hint: "⌫",
+                keys: "Backspace",
+                run: () => flow.deleteElements({ nodes: picked }),
+              },
+            ])
+          }
+          onEdgeContextMenu={(e, edge) =>
+            menuAt(e, [
+              {
+                label: t("線を外す"),
+                hint: "⌫",
+                keys: "Backspace",
+                run: () => flow.deleteElements({ edges: [edge] }),
+              },
+            ])
+          }
         >
           <Background
             variant={BackgroundVariant.Dots}
@@ -586,6 +646,7 @@ export function App() {
           <Retract />
         </ReactFlow>
         {pen && <PenPad flush={drag.flush} />}
+        <ContextMenu />
         {toast && (
           <output key={toast.n} className="toast">
             {toast.text}

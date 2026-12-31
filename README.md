@@ -16,7 +16,7 @@ Or open a common architecture and change it:
 
 ![Drawing a line from Lambda to DynamoDB: it snaps in, and the IAM policy and environment variable light up in the code panel. A line from S3 to DynamoDB is rejected with the reason and a fix.](docs/media/snap.gif)
 
-![Pressing Tidy: parts spring into a left-to-right layout and the VPC and subnet boxes fit their contents.](docs/media/tidy.gif)
+![Tidying the diagram: parts spring into a left-to-right layout and the VPC and subnet boxes fit their contents.](docs/media/tidy.gif)
 
 - **The diagram is the source.** Drop parts on the canvas, draw lines between them, and put them
   inside VPC and subnet boxes. IAM policies, event wiring and network rules follow from the lines.
@@ -33,7 +33,8 @@ Or open a common architecture and change it:
   users, devices, outside services and notes.
 - **Pen.** Trace from one part to another to connect them, circle parts to put them in a VPC and
   subnet, or just draw on the diagram. Drawings are saved with the diagram but never reach the code.
-- **One-click tidy.** Lays the diagram out left to right along the connections, fits VPCs and
+- **Tidy.** Right-click the canvas and pick Tidy the diagram (or right-click a box to tidy just its
+  contents). Lays the diagram out left to right along the connections, fits VPCs and
   subnets to their contents, and springs every part into place. One undo puts it back.
 - Japanese and English UI. Unlimited undo. Diagrams are saved in your browser or as files.
 

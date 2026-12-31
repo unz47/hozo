@@ -1,7 +1,7 @@
 // 動作の確認と、ドラッグ中の fps の計測。先に `pnpm build` しておくこと。
 // 使い方: node scripts/measure.mjs [--shot 保存先のフォルダ] [--ci] [--cloud-only]
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
-// --tidy-only：図を整える・パネルを隠す確認だけを流す
+// --tidy-only：図を整える・右クリックのメニュー・パネルを隠す確認だけを流す
 // --pen-only：ペン（なぞってつなぐ・囲んで箱にする・書きこむ）の確認だけを流す
 // --files-only：図のファイルと、新しい図の窓（見本）の確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
@@ -1145,6 +1145,106 @@ async function panels(browser) {
   await page.close();
 }
 
+/** 右クリックを送る。上に何が重なっていても、そのものに届くよう、要素へ直接送る */
+async function rightClick(page, selector) {
+  const el = page.locator(selector).first();
+  const r = await el.boundingBox();
+  await el.dispatchEvent("contextmenu", {
+    clientX: r.x + Math.min(40, r.width / 2),
+    clientY: r.y + Math.min(30, r.height / 2),
+    button: 2,
+  });
+  await page.locator(".ctx").waitFor();
+}
+
+/** 右クリックのメニューを開いて、項目を選ぶ */
+async function menuPick(page, selector, label) {
+  await rightClick(page, selector);
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+
+/** 右クリックのメニュー：押したものに合う項目が出て、選ぶと効き、元に戻すで戻る。キーボードでも使える */
+async function menu(browser) {
+  const page = await open(browser);
+  const labels = () => page.locator(".ctx [role=menuitem]").allTextContents();
+  check(
+    "メニュー：上の帯には、図を整えるボタンがない（メニューに移した）",
+    (await page.getByRole("button", { name: "図を整える" }).count()) === 0,
+  );
+
+  await rightClick(page, ".react-flow__pane");
+  const pane = await labels();
+  await page.keyboard.press("Escape");
+  await sleep(100);
+  check(
+    "メニュー：何もないところでは、整える・全体を表示・ペンが出て、Esc で閉じる",
+    pane.join("|") === "図を整える|全体を表示|ペンで描く" &&
+      (await page.locator(".ctx").count()) === 0,
+    pane.join("|"),
+  );
+
+  await rightClick(page, '.react-flow__node[data-id="subnet-1"]');
+  const box = await labels();
+  await page.mouse.click(1300, 630);
+  await sleep(100);
+  check(
+    "メニュー：箱では、箱の中を整える・全体を整える・削除が出て、外を押すと閉じる",
+    box.join("|") === "この箱の中を整える|図全体を整える|削除⌫" &&
+      (await page.locator(".ctx").count()) === 0,
+    box.join("|"),
+  );
+
+  const count = () => page.evaluate(() => window.__hozo.store.getState().nodes.length);
+  const first = await count();
+  await menuPick(page, '.react-flow__node[data-id="lambda-1"]', "削除");
+  await sleep(200);
+  const removed = await count();
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(200);
+  check(
+    "メニュー：部品を削除でき、元に戻すで戻る",
+    removed === first - 1 && (await count()) === first,
+    `${first} → ${removed} → ${await count()}`,
+  );
+
+  await page.evaluate(() =>
+    window.__hozo.store
+      .getState()
+      .setEdges(() => [
+        { id: "lambda-1>dynamodb-1", source: "lambda-1", target: "dynamodb-1", type: "cord" },
+      ]),
+  );
+  await sleep(200);
+  await menuPick(page, '.react-flow__edge[data-id="lambda-1>dynamodb-1"]', "線を外す");
+  await sleep(200);
+  const edges = await page.evaluate(() => window.__hozo.store.getState().edges.length);
+  check("メニュー：線の上では、線を外せる", edges === 0);
+
+  // キーボード：Shift+F10 で開き、矢印で移り、Enter で選ぶ
+  await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 }, force: true });
+  await page.keyboard.press("Shift+F10");
+  await page.locator(".ctx").waitFor();
+  await page.keyboard.press("ArrowDown");
+  const focused = await page.evaluate(() => document.activeElement?.textContent);
+  await page.keyboard.press("Escape");
+  check(
+    "メニュー：Shift+F10 で開き、矢印で項目を移れる",
+    focused === "全体を表示",
+    `focus ${focused}`,
+  );
+  await page.close();
+
+  const en = await open(browser, "", "en");
+  await rightClick(en, ".react-flow__pane");
+  const english = await en.locator(".ctx [role=menuitem]").allTextContents();
+  check(
+    "メニュー：英語では、項目も英語になる",
+    english[0] === "Tidy the diagram",
+    english.join("|"),
+  );
+  await en.close();
+}
+
 /** 図を整える：重ならない・箱に収まる・線の向きに並ぶ・ばねで動く・undo 1 回で戻る・箱の中だけも整えられる */
 async function tidyUp(browser) {
   const page = await open(browser);
@@ -1166,8 +1266,8 @@ async function tidyUp(browser) {
     return s.past.length;
   });
   const start = await state(page);
-  const button = page.getByRole("button", { name: "図を整える" });
-  await button.click();
+  const tidyAll = () => menuPick(page, ".react-flow__pane", "図を整える");
+  await tidyAll();
   await sleep(60);
   const mid = await state(page);
   await sleep(900);
@@ -1222,7 +1322,7 @@ async function tidyUp(browser) {
 
   await page.getByRole("button", { name: "やり直す" }).click();
   await sleep(200);
-  await button.click();
+  await tidyAll();
   await sleep(300);
   const again = await state(page);
   const toast = await page.locator(".toast").textContent();
@@ -1232,7 +1332,7 @@ async function tidyUp(browser) {
     toast,
   );
 
-  // 箱を 1 つ選ぶと、その箱の中だけ
+  // 箱の上で開いたメニューからは、その箱の中だけ
   await page.evaluate(() => {
     const s = window.__hozo.store.getState();
     s.setNodes((ns) =>
@@ -1241,27 +1341,31 @@ async function tidyUp(browser) {
           ? { ...n, position: { x: n.position.x + 90, y: n.position.y + 50 } }
           : n.id === "s3-1"
             ? { ...n, position: { x: n.position.x + 300, y: n.position.y + 300 } }
-            : { ...n, selected: n.id === "subnet-1" },
+            : n,
       ),
     );
   });
   const scoped = await state(page);
-  await button.click();
+  await menuPick(page, '.react-flow__node[data-id="subnet-1"]', "この箱の中を整える");
   await sleep(900);
   const after = await state(page);
   check(
-    "整える：箱を 1 つ選ぶと、その箱の中だけを整える",
+    "整える：箱の上の右クリックから、その箱の中だけを整える",
     after.nodes["lambda-2"].x !== scoped.nodes["lambda-2"].x &&
       after.nodes["s3-1"].x === scoped.nodes["s3-1"].x &&
       after.nodes["subnet-1"].x === scoped.nodes["subnet-1"].x,
   );
   await page.close();
 
-  // 部品 206 個：ボタンを押してから、行き先が決まって最初の 1 コマを描くまで
+  // 部品 206 個：メニューの項目を押してから、行き先が決まって最初の 1 コマを描くまで
   const big = await open(browser, "?n=200");
+  await rightClick(big, ".react-flow__pane");
   const ms = await big.evaluate(async () => {
+    const item = [...document.querySelectorAll("[role=menuitem]")].find(
+      (b) => b.textContent === "図を整える",
+    );
     const t = performance.now();
-    document.querySelector('[aria-label="図を整える"]').click();
+    item.click();
     await new Promise((r) => requestAnimationFrame(() => r()));
     return performance.now() - t;
   });
@@ -1600,6 +1704,8 @@ try {
   if (process.argv.includes("--tidy-only")) {
     console.log("— 図を整える —");
     await tidyUp(browser);
+    console.log("— 右クリックのメニュー —");
+    await menu(browser);
     console.log("— パネル —");
     await panels(browser);
   } else if (process.argv.includes("--files-only")) {
@@ -1626,6 +1732,8 @@ try {
     await presets(browser);
     console.log("— 図を整える —");
     await tidyUp(browser);
+    console.log("— 右クリックのメニュー —");
+    await menu(browser);
     console.log("— パネル —");
     await panels(browser);
     console.log("— AI レビュー（Hozo Cloud は偽物）—");

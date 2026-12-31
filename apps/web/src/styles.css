@@ -1835,6 +1835,67 @@ button {
   color: var(--aurora-color-text-primary);
 }
 
+/* 右クリックのメニュー（Menu.tsx） */
+.ctx {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: 4px;
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, black 28%, transparent);
+  animation: ctx-in 90ms ease-out;
+}
+.ctx button {
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-sm);
+  height: 28px;
+  padding: 0 var(--aurora-space-sm);
+  border: 0;
+  border-radius: calc(var(--aurora-radius-control) - 2px);
+  background: none;
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+  font-size: var(--aurora-text-body-sm-size);
+  text-align: left;
+  cursor: pointer;
+}
+.ctx button:hover,
+.ctx button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.ctx button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ctx kbd {
+  margin-left: auto;
+  font: inherit;
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.ctx hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--aurora-color-border-default);
+}
+@keyframes ctx-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctx {
+    animation: none;
+  }
+}
+
 /* 新しい図の窓（NewDiagram.tsx）：空の図と見本の図をカードで並べる */
 .presets {
   width: min(44rem, calc(100vw - 2 * var(--aurora-space-md)));
