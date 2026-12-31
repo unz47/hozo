@@ -12,6 +12,7 @@ Or open a common architecture and change it:
 [SNS/SQS fan-out](https://unz47.github.io/hozo/?example=fan-out) ·
 [streaming ingest](https://unz47.github.io/hozo/?example=stream) ·
 [generative AI chat](https://unz47.github.io/hozo/?example=genai-chat)
+(also under **New diagram** in the editor)
 
 ![Drawing a line from Lambda to DynamoDB: it snaps in, and the IAM policy and environment variable light up in the code panel. A line from S3 to DynamoDB is rejected with the reason and a fix.](docs/media/snap.gif)
 

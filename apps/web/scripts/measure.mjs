@@ -3,6 +3,7 @@
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
 // --tidy-only：図を整える・パネルを隠す確認だけを流す
 // --pen-only：ペン（なぞってつなぐ・囲んで箱にする・書きこむ）の確認だけを流す
+// --files-only：図のファイルと、新しい図の窓（見本）の確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -966,6 +967,67 @@ async function codegen(browser) {
   }
 }
 
+/** 新しい図の窓から、空の図を選ぶ */
+async function blank(page) {
+  await page.getByRole("button", { name: "新しい図" }).click();
+  await page.locator(".presets .preset", { hasText: "空の図" }).click();
+  await sleep(200);
+}
+
+/** 新しい図の窓：見本の図を選んで始められ、元に戻すで戻せる */
+async function presets(browser) {
+  const page = await open(browser);
+  const kinds = () =>
+    page.evaluate(() =>
+      window.__hozo.store
+        .getState()
+        .nodes.map((n) => n.data.kind)
+        .sort()
+        .join(","),
+    );
+  const first = await kinds();
+  await page.getByRole("button", { name: "新しい図" }).click();
+  const thumbs = page.locator(".preset-thumb:not(.preset-blank) svg");
+  await thumbs.nth(5).waitFor({ timeout: 5000 });
+  check(
+    "見本：新しい図の窓に、空の図と 6 つの見本が縮図つきで並ぶ",
+    (await page.locator(".presets .preset").count()) === 7 &&
+      (await thumbs.count()) === 6,
+  );
+  await page.keyboard.press("Escape");
+  await sleep(200);
+  check(
+    "見本：Esc で窓を閉じても、図は変わらない",
+    !(await page.locator(".presets").isVisible()) && (await kinds()) === first,
+  );
+
+  await page.getByRole("button", { name: "新しい図" }).click();
+  await page.locator(".presets .preset", { hasText: "サーバーレス API" }).click();
+  await sleep(400);
+  const opened = await kinds();
+  const toast = await page.locator(".toast").textContent();
+  const code = await page.locator(".code-scroll").textContent();
+  check(
+    "見本：サーバーレス API を選ぶと、その図になり、コードも変わる",
+    opened === "apigw,cognito,dynamodb,lambda,user" &&
+      toast.includes("サーバーレス API を開きました") &&
+      code.includes("AWS::Cognito::UserPool"),
+    `${opened} / ${toast}`,
+  );
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(300);
+  check("見本：元に戻すと、前の図に戻る", (await kinds()) === first);
+  await page.close();
+
+  const en = await open(browser, "", "en");
+  await en.getByRole("button", { name: "New diagram" }).click();
+  check(
+    "見本：英語では、見本の名前も英語になる",
+    (await en.locator(".presets .preset", { hasText: "Serverless API" }).count()) === 1,
+  );
+  await en.close();
+}
+
 async function files(browser) {
   const page = await open(browser);
   const count = () => page.evaluate(() => window.__hozo.store.getState().nodes.length);
@@ -990,13 +1052,12 @@ async function files(browser) {
     page.getByRole("button", { name: "図をファイルに保存" }).click(),
   ]);
   const path = await download.path();
-  await page.getByRole("button", { name: "新しい図" }).click();
-  await sleep(200);
+  await blank(page);
   const empty = await count();
   await page.getByRole("button", { name: "元に戻す" }).click();
   await sleep(200);
   const undone = await count();
-  await page.getByRole("button", { name: "新しい図" }).click();
+  await blank(page);
   await page.locator('input[type="file"]').setInputFiles(path);
   await sleep(500);
   const opened = await count();
@@ -1542,6 +1603,11 @@ try {
     await tidyUp(browser);
     console.log("— パネル —");
     await panels(browser);
+  } else if (process.argv.includes("--files-only")) {
+    console.log("— 図のファイル —");
+    await files(browser);
+    console.log("— 新しい図の窓（見本）—");
+    await presets(browser);
   } else if (process.argv.includes("--pen-only")) {
     console.log("— ペン —");
     await pen(browser);
@@ -1557,6 +1623,8 @@ try {
     await codegen(browser);
     console.log("— 図のファイル —");
     await files(browser);
+    console.log("— 新しい図の窓（見本）—");
+    await presets(browser);
     console.log("— 図を整える —");
     await tidyUp(browser);
     console.log("— パネル —");
@@ -1568,7 +1636,8 @@ try {
     !ci &&
     !process.argv.includes("--cloud-only") &&
     !process.argv.includes("--tidy-only") &&
-    !process.argv.includes("--pen-only")
+    !process.argv.includes("--pen-only") &&
+    !process.argv.includes("--files-only")
   ) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
     for (const n of [0, 60, 200]) await fps(browser, n);

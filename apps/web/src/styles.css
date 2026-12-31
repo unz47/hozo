@@ -1835,6 +1835,120 @@ button {
   color: var(--aurora-color-text-primary);
 }
 
+/* 新しい図の窓（NewDiagram.tsx）：空の図と見本の図をカードで並べる */
+.presets {
+  width: min(44rem, calc(100vw - 2 * var(--aurora-space-md)));
+  padding: var(--aurora-space-md);
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-overlay);
+  background: var(--aurora-color-bg-raised);
+  color: var(--aurora-color-text-primary);
+}
+.presets::backdrop {
+  background: color-mix(in srgb, var(--aurora-color-bg-base) 60%, transparent);
+}
+.presets h2 {
+  margin: 0 0 var(--aurora-space-xs);
+  font-size: var(--aurora-text-body-size);
+  font-weight: var(--aurora-font-weight-semibold);
+}
+.presets p {
+  margin: 0 0 var(--aurora-space-sm);
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-secondary);
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--aurora-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 窓は上の帯の中にあるので、帯のアイコンのボタンの形を打ち消す */
+.presets .preset {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  height: auto;
+  padding: var(--aurora-space-xs);
+  text-align: left;
+  border: 1px solid var(--aurora-color-border-default);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-primary);
+  transition:
+    border-color 120ms,
+    transform 120ms;
+}
+.presets .preset:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.presets .preset:focus-visible {
+  outline: var(--aurora-border-width-thick) solid var(--aurora-color-focus-ring);
+  outline-offset: 1px;
+}
+.presets .preset:disabled {
+  opacity: var(--aurora-opacity-disabled);
+  cursor: default;
+}
+.preset strong {
+  font-size: var(--aurora-text-body-sm-size);
+  font-weight: var(--aurora-font-weight-semibold);
+}
+.preset > span:last-child {
+  font-size: var(--aurora-text-caption-size);
+  color: var(--aurora-color-text-muted);
+}
+.preset-thumb {
+  display: grid;
+  place-items: center;
+  height: 88px;
+  margin-bottom: var(--aurora-space-xs);
+  border-radius: calc(var(--aurora-radius-control) - 2px);
+  background: var(--aurora-color-bg-raised);
+  color: var(--aurora-color-text-muted);
+}
+.preset-thumb svg {
+  width: 100%;
+  height: 100%;
+}
+.preset-thumb em {
+  font-size: var(--aurora-text-caption-size);
+  font-style: normal;
+}
+.preset-thumb .thumb-box {
+  fill: none;
+  stroke: var(--aurora-color-border-default);
+  stroke-width: 4;
+}
+/* 線が四角の上に透けないよう、塗りは不透明にする */
+.preset-thumb .thumb-part {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--aurora-color-bg-raised));
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.preset-thumb line {
+  stroke: var(--accent);
+  stroke-width: 5;
+  opacity: 0.7;
+}
+.preset-blank svg {
+  width: 28px;
+  height: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .presets .preset {
+    transition: none;
+  }
+  .presets .preset:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
 /* ペン：描く面と、書きこみ */
 .pen-pad {
   position: absolute;

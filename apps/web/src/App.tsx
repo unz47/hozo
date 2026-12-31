@@ -27,7 +27,6 @@ import {
   ChevronIcon,
   DownloadIcon,
   MoonIcon,
-  NewIcon,
   OpenIcon,
   PanelIcon,
   PartIcon,
@@ -39,6 +38,7 @@ import {
   TidyIcon,
   UndoIcon,
 } from "./icons";
+import { NewDiagram } from "./NewDiagram";
 import { BoxNode, CordEdge, CordLine, NoteNode, PieceNode, Retract } from "./nodes";
 import { Pane } from "./Pane";
 import { InkLayer, PenPad } from "./Pen";
@@ -363,12 +363,16 @@ export function App() {
         st().say(`${t("図を開けませんでした")}：${t(read.error)}`, "no");
         return;
       }
-      drag.flush();
-      replaceDiagram(read);
-      requestAnimationFrame(() => fitVisible(300));
-      st().say(t("{name} を開きました", { name }), "ok");
+      openPreset(read, name);
     });
   });
+  // 見本の図を開く（?example= と、新しい図の窓から）
+  const openPreset = (read: Snap, name: string) => {
+    drag.flush();
+    replaceDiagram(read);
+    requestAnimationFrame(() => fitVisible(300));
+    st().say(t("{name} を開きました（元に戻すで戻せます）", { name }), "ok");
+  };
   const newDiagram = () => {
     drag.flush();
     replaceDiagram({ nodes: [], edges: [] });
@@ -387,14 +391,7 @@ export function App() {
         <h1>Hozo</h1>
         <span className="badge">prototype</span>
         <div className="bar-actions">
-          <button
-            type="button"
-            onClick={newDiagram}
-            title={t("新しい図")}
-            aria-label={t("新しい図")}
-          >
-            <NewIcon />
-          </button>
+          <NewDiagram onBlank={newDiagram} onPreset={openPreset} />
           <button
             type="button"
             onClick={() => picker.current?.click()}

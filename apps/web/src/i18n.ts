@@ -221,6 +221,18 @@ const EN: Record<string, string> = {
   今日はこれ以上送れません: "You can't send more today",
   送れませんでした: "Could not send",
   見本の図が見つかりません: "There is no example with that name",
+  "{name} を開きました（元に戻すで戻せます）": "Opened {name} (Undo brings the old one back)",
+  "空の図か、見本から始めます。今の図は、元に戻すで戻せます。":
+    "Start empty or from an example. Undo brings your current diagram back.",
+  空の図: "Empty",
+  部品のない図: "No parts yet",
+  読めませんでした: "Could not load",
+  "サーバーレス API": "Serverless API",
+  静的サイト: "Static site",
+  "3 層の Web アプリ": "Three-tier web app",
+  "SNS と SQS のファンアウト": "SNS/SQS fan-out",
+  ストリームの取りこみ: "Streaming ingest",
+  "生成 AI のチャット": "Generative AI chat",
   "新しい図にしました（元に戻すで戻せます）":
     "Started a new diagram (Undo brings the old one back)",
   図のファイルではありません: "This is not a diagram file",
