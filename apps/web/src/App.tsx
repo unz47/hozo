@@ -9,6 +9,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Dock, useDockSide } from "./Dock";
 import {
   diagramText,
@@ -33,6 +34,7 @@ import {
   PartIcon,
   PenIcon,
   RedoIcon,
+  SearchIcon,
   SoundOffIcon,
   SoundOnIcon,
   SunIcon,
@@ -45,6 +47,7 @@ import { Pane } from "./Pane";
 import { InkLayer, PenPad } from "./Pen";
 import { canConnect, GROUPS, PARTS, type PartKind } from "./parts";
 import { perf } from "./perf";
+import { findParts } from "./search";
 import { knock, setMuted, unlockAudio } from "./sound";
 import { type HNode, makeNode, ordered, type Snap, useStore } from "./store";
 import { tidy } from "./tidy";
@@ -264,6 +267,7 @@ export function App() {
     openMenu({ x: e.clientX, y: e.clientY, items });
   };
   // キーボード（Shift+F10・メニューキー）では、選んでいるものか、キャンバスのまんなかで開く
+  const searchKey = useRef(() => {});
   const menuKey = useRef(() => {});
   menuKey.current = () => {
     const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
@@ -279,6 +283,14 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && st().pen) {
         useStore.setState({ pen: false, eraser: false });
+        return;
+      }
+      // 「/」で部品の検索へ（部品の一覧を隠していれば出す）
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = e.target as HTMLElement;
+        if (el.matches("textarea, input, select, [contenteditable]")) return;
+        e.preventDefault();
+        searchKey.current();
         return;
       }
       if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -379,6 +391,10 @@ export function App() {
       return { left: false, right: false };
     }
   });
+  // 部品の検索。打っているあいだは、まとまりを閉じていても、合う部品だけを並べる
+  const [query, setQuery] = useState("");
+  const found = query.trim() ? findParts(query) : null;
+  const searchBox = useRef<HTMLInputElement>(null);
   const dockSide = useDockSide((s) => s.side);
   const togglePanel = (side: "left" | "right") => {
     const next = { ...hidden, [side]: !hidden[side] };
@@ -398,6 +414,12 @@ export function App() {
       return [];
     }
   });
+  searchKey.current = () => {
+    // 隠していた一覧を先に出してから、欄に移る
+    if (hidden.left) flushSync(() => togglePanel("left"));
+    searchBox.current?.focus();
+    searchBox.current?.select();
+  };
   const toggleGroup = (label: string) => {
     const next = shut.includes(label) ? shut.filter((l) => l !== label) : [...shut, label];
     setShut(next);
@@ -594,38 +616,88 @@ export function App() {
 
       {!hidden.left && (
         <aside className="tray">
-          {GROUPS.map((group) => {
-            const open = !shut.includes(group.label);
-            return (
-              <section key={group.label}>
-                <h2>
-                  <button
-                    type="button"
-                    className="tray-group"
-                    aria-expanded={open}
-                    onClick={() => toggleGroup(group.label)}
-                  >
-                    <ChevronIcon open={open} />
-                    {t(group.label)}
-                    <small>{group.kinds.length}</small>
-                  </button>
-                </h2>
-                {open &&
-                  group.kinds.map((kind) => (
+          <search className="tray-search">
+            <SearchIcon />
+            <input
+              ref={searchBox}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter でいちばん合う部品を置く。Esc で言葉を消す（空なら欄から出る）
+                if (e.key === "Enter" && found?.[0]) {
+                  e.preventDefault();
+                  addPart(found[0]);
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  if (query) setQuery("");
+                  else e.currentTarget.blur();
+                } else if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  e.currentTarget
+                    .closest(".tray")
+                    ?.querySelector<HTMLButtonElement>(".tray-item")
+                    ?.focus();
+                }
+              }}
+              placeholder={t("部品をさがす")}
+              aria-label={t("部品をさがす")}
+              aria-keyshortcuts="/"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <kbd>/</kbd>
+          </search>
+          {found && (
+            <section aria-live="polite">
+              {found.length === 0 && <p className="tray-empty">{t("合う部品がありません")}</p>}
+              {found.map((kind) => (
+                <button
+                  type="button"
+                  key={kind}
+                  className="tray-item"
+                  onClick={() => addPart(kind)}
+                >
+                  <PartIcon kind={kind} size={24} />
+                  <strong>{t(PARTS[kind].name)}</strong>
+                  <small>{t(PARTS[kind].sub)}</small>
+                </button>
+              ))}
+            </section>
+          )}
+          {!found &&
+            GROUPS.map((group) => {
+              const open = !shut.includes(group.label);
+              return (
+                <section key={group.label}>
+                  <h2>
                     <button
                       type="button"
-                      key={kind}
-                      className="tray-item"
-                      onClick={() => addPart(kind)}
+                      className="tray-group"
+                      aria-expanded={open}
+                      onClick={() => toggleGroup(group.label)}
                     >
-                      <PartIcon kind={kind} size={24} />
-                      <strong>{t(PARTS[kind].name)}</strong>
-                      <small>{t(PARTS[kind].sub)}</small>
+                      <ChevronIcon open={open} />
+                      {t(group.label)}
+                      <small>{group.kinds.length}</small>
                     </button>
-                  ))}
-              </section>
-            );
-          })}
+                  </h2>
+                  {open &&
+                    group.kinds.map((kind) => (
+                      <button
+                        type="button"
+                        key={kind}
+                        className="tray-item"
+                        onClick={() => addPart(kind)}
+                      >
+                        <PartIcon kind={kind} size={24} />
+                        <strong>{t(PARTS[kind].name)}</strong>
+                        <small>{t(PARTS[kind].sub)}</small>
+                      </button>
+                    ))}
+                </section>
+              );
+            })}
         </aside>
       )}
 

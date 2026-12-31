@@ -30,7 +30,7 @@ Or open a common architecture and change it:
 - 28 parts so far: Route 53, CloudFront, API Gateway, AppSync, ALB, Lambda, ECS, EC2,
   Step Functions, DynamoDB, S3, RDS, ElastiCache, OpenSearch, EFS, SQS, SNS, EventBridge, Kinesis,
   Data Firehose, SES, WAF, Cognito, Secrets Manager, Bedrock, VPC, subnet and NAT gateway, plus
-  users, devices, outside services and notes.
+  users, devices, outside services and notes. Press `/` to search them by name, Japanese or English.
 - **Pen.** Trace from one part to another to connect them, circle parts to put them in a VPC and
   subnet, or just draw on the diagram. Rub drawings out with the eraser next to the pen. Drawings are
   saved with the diagram but never reach the code.

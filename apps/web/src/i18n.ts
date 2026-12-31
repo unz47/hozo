@@ -164,6 +164,8 @@ const EN: Record<string, string> = {
   "部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、消しゴムでなぞると消えます。":
     "Trace from one part to another to connect them, or circle parts to put them in a box. Rub drawings out with the eraser.",
   消しゴム: "Eraser",
+  部品をさがす: "Search parts",
+  合う部品がありません: "No matching parts",
   "消しゴムを置く（Esc）": "Put the eraser down (Esc)",
   "消しゴム（なぞった書きこみを消す）": "Eraser (rub out drawings)",
   "消しゴム（消す書きこみがありません）": "Eraser (no drawings to erase)",
@@ -418,6 +420,11 @@ export const useLang = create<{ lang: Lang; setLang: (lang: Lang) => void }>((se
 document.documentElement.lang = useLang.getState().lang;
 
 /** いまの言葉で返す。{a} のような印は、vars の値で置きかえる。 */
+/** 日本語と英語の両方の言い方。部品の検索で、どちらの言葉でも見つかるようにする。 */
+export function bothOf(ja: string): string[] {
+  return EN[ja] ? [ja, EN[ja]] : [ja];
+}
+
 export function t(ja: string, vars?: Record<string, string | number>): string {
   const text = useLang.getState().lang === "en" ? (EN[ja] ?? ja) : ja;
   return vars ? text.replace(/\{(\w+)\}/g, (m, k) => String(vars[k] ?? m)) : text;

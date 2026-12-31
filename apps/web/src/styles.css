@@ -146,6 +146,59 @@ button {
   width: 216px;
   padding-block: var(--aurora-space-xs);
 }
+/* 部品の検索。一覧を下へ送っても、欄は上に残す */
+.tray-search {
+  position: sticky;
+  top: calc(-1 * var(--aurora-space-xs));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--aurora-space-2xs);
+  margin: 0 0 var(--aurora-space-xs);
+  padding: 0 var(--aurora-space-xs);
+  height: 32px;
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-subtle);
+  border-radius: var(--aurora-radius-control);
+  background: var(--aurora-color-bg-base);
+  color: var(--aurora-color-text-secondary);
+}
+.tray-search:focus-within {
+  border-color: var(--accent);
+}
+.tray-search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.tray-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--aurora-color-text-primary);
+  font: inherit;
+}
+.tray-search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.tray-search kbd {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0 5px;
+  border: var(--aurora-border-width-default) solid var(--aurora-color-border-default);
+  border-radius: 4px;
+  color: var(--aurora-color-text-muted);
+}
+.tray-search:focus-within kbd {
+  display: none;
+}
+.tray-empty {
+  margin: 0;
+  padding: var(--aurora-space-xs);
+  color: var(--aurora-color-text-secondary);
+  font-size: 0.8125rem;
+}
 .tray h2 {
   padding: 0;
 }

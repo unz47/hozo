@@ -3,6 +3,7 @@
 // --cloud-only：AI レビュー（Hozo Cloud は偽物）の確認だけを流す
 // --tidy-only：図を整える・右クリックのメニュー・パネルを隠す確認だけを流す
 // --pen-only：ペン（なぞってつなぐ・囲んで箱にする・書きこむ）の確認だけを流す
+// --search-only：部品の検索の確認だけを流す
 // --files-only：図のファイルと、新しい図の窓（見本）の確認だけを流す
 // --ci：CI の共有の機械では速さが安定しないので、fps は測らず、反映の速さは表示だけにする（失敗に数えない）
 import { spawn, spawnSync } from "node:child_process";
@@ -1733,6 +1734,67 @@ async function fps(browser, extra, slow = 1) {
   await page.close();
 }
 
+/** 部品の検索：日本語・英語・読み・別名で見つかり、Enter で置け、「/」で欄に移る */
+async function search(browser) {
+  const page = await open(browser);
+  const box = page.getByRole("searchbox", { name: "部品をさがす" });
+  const hits = () => page.locator(".tray-item strong").allTextContents();
+  const count = async (kind) =>
+    Object.keys((await state(page)).nodes).filter((id) => id.startsWith(`${kind}-`)).length;
+
+  await box.fill("ラムダ");
+  const lam = await hits();
+  const before = await count("lambda");
+  await box.press("Enter");
+  await sleep(200);
+  check(
+    "検索：「ラムダ」で Lambda が先頭に出て、Enter で置ける",
+    lam[0] === "Lambda" && (await count("lambda")) === before + 1,
+    `${lam.join(", ")}／Lambda ${before} → ${await count("lambda")}`,
+  );
+
+  await box.fill("db");
+  const db = await hits();
+  await box.fill("ｑｕｅｕｅ");
+  const q = await hits();
+  check(
+    "検索：「db」で DynamoDB と RDS、全角の「ｑｕｅｕｅ」で SQS が出る",
+    db.includes("DynamoDB") && db.includes("RDS") && q[0] === "SQS",
+    `db → ${db.join(", ")}／queue → ${q.join(", ")}`,
+  );
+
+  await box.fill("zzz");
+  const none = await page.locator(".tray-empty").count();
+  await box.press("Escape");
+  check(
+    "検索：合わなければそう出て、Esc で消すと、まとまりの一覧に戻る",
+    none === 1 &&
+      (await box.inputValue()) === "" &&
+      (await page.locator(".tray-group").count()) > 5,
+  );
+
+  // 一覧を隠していても、「/」で出して欄に移る
+  await page.getByRole("button", { name: "部品の一覧", exact: true }).click();
+  await page.locator(".react-flow__pane").click({ position: { x: 600, y: 500 } });
+  const shut = (await page.locator(".tray").count()) === 0;
+  await page.keyboard.press("/");
+  await sleep(100);
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute("type"));
+  check(
+    "検索：「/」で、隠していた一覧を出して欄に移る",
+    shut && focused === "search",
+    `隠れていた ${shut}、移った先 ${focused}`,
+  );
+  await page.close();
+
+  const en = await open(browser, "", "en");
+  const enBox = en.getByRole("searchbox", { name: "Search parts" });
+  await enBox.fill("auth");
+  const auth = await en.locator(".tray-item strong").allTextContents();
+  check("検索：英語でも探せる（auth → Cognito）", auth[0] === "Cognito", auth.join(", "));
+  await en.close();
+}
+
 // 計測は画面なし（ヘッドレス）の Chrome で行う
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
@@ -1748,6 +1810,9 @@ try {
     await files(browser);
     console.log("— 新しい図の窓（見本）—");
     await presets(browser);
+  } else if (process.argv.includes("--search-only")) {
+    console.log("— 部品の検索 —");
+    await search(browser);
   } else if (process.argv.includes("--pen-only")) {
     console.log("— ペン —");
     await pen(browser);
@@ -1759,6 +1824,8 @@ try {
     await behaviour(browser);
     console.log("— ペン —");
     await pen(browser);
+    console.log("— 部品の検索 —");
+    await search(browser);
     console.log("— 図からコードへ —");
     await codegen(browser);
     console.log("— 図のファイル —");
@@ -1779,6 +1846,7 @@ try {
     !process.argv.includes("--cloud-only") &&
     !process.argv.includes("--tidy-only") &&
     !process.argv.includes("--pen-only") &&
+    !process.argv.includes("--search-only") &&
     !process.argv.includes("--files-only")
   ) {
     console.log("— ドラッグ中の fps（ヘッドレスの Chrome、各 5 秒）—");
