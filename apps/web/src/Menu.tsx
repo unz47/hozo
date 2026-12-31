@@ -95,6 +95,8 @@ export function ContextMenu() {
             key={i}
             type="button"
             role="menuitem"
+            // 読み上げの名前は項目の名前だけにし、キーは aria-keyshortcuts で伝える
+            aria-label={item.label}
             aria-keyshortcuts={item.keys}
             onClick={() => {
               closeMenu();
@@ -102,7 +104,7 @@ export function ContextMenu() {
             }}
           >
             <span>{item.label}</span>
-            {item.hint && <kbd aria-hidden="true">{item.hint}</kbd>}
+            {item.hint && <kbd>{item.hint}</kbd>}
           </button>
         ) : (
           <hr key={i} />
