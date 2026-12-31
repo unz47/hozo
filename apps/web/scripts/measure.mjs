@@ -557,6 +557,41 @@ async function pen(browser) {
     "ペン：書きこみは図と一緒に覚え、Esc でペンを置ける",
     saved.ink?.length === 2 && (await page.locator(".pen-pad").count()) === 0,
   );
+
+  // 7. 消しゴム：なぞったところに触れた書きこみだけが消え、元に戻すで戻る
+  const eraser = page.getByRole("button", { name: "消しゴム", exact: true });
+  await eraser.click();
+  const pressed = await eraser.getAttribute("aria-pressed");
+  await draw(page, [
+    { x: free.x + 60, y: free.y - 50 },
+    { x: free.x + 60, y: free.y + 70 },
+  ]);
+  const rubbed = await ink();
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(300);
+  check(
+    "ペン：消しゴムでなぞると、触れた書きこみだけが消え、元に戻すで戻る",
+    pressed === "true" &&
+      (await page.locator(".pen-pad.erase").count()) === 1 &&
+      rubbed === 1 &&
+      (await ink()) === 2,
+    `押した ${pressed} → なぞった ${rubbed} → 戻した ${await ink()}`,
+  );
+
+  // 8. 描く面の上の右クリックで、書きこみをすべて消せる。消すものがなければ消しゴムは押せない
+  await menuPick(page, ".pen-pad", "書きこみをすべて消す");
+  await sleep(200);
+  const cleared = await ink();
+  await page.keyboard.press("Escape");
+  await sleep(100);
+  const off = await eraser.isDisabled();
+  await page.keyboard.press("ControlOrMeta+z");
+  await sleep(300);
+  check(
+    "ペン：右クリックで書きこみをすべて消せ、消すものがなければ消しゴムは押せない",
+    cleared === 0 && off && (await ink()) === 2 && !(await eraser.isDisabled()),
+    `消した ${cleared}、押せない ${off}、戻した ${await ink()}`,
+  );
   await page.close();
 }
 

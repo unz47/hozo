@@ -200,7 +200,8 @@ export function pathOf(d: number[]): string {
 
 /** 点から書きこみまでの、いちばん近い距離（キャンバス上）。 */
 export function distanceTo(d: number[], p: XY): number {
-  let best = Number.POSITIVE_INFINITY;
+  // 点 1 つだけの書きこみは、その点までの距離
+  let best = d.length >= 2 ? Math.hypot(d[0] - p.x, d[1] - p.y) : Number.POSITIVE_INFINITY;
   for (let i = 0; i + 3 < d.length; i += 2) {
     const ax = d[i];
     const ay = d[i + 1];

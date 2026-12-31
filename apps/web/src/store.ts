@@ -47,6 +47,8 @@ interface State {
   ink: Ink[];
   /** ペンを持っているか（なぞってつなぐ・囲んで箱にする・書きこむ）。 */
   pen: boolean;
+  /** ペンを持っているあいだ、消しゴムに持ちかえているか。 */
+  eraser: boolean;
   past: Snap[];
   future: Snap[];
   /** 部品ごとの演出。n が変わるたびに 1 回再生する。 */
@@ -136,6 +138,7 @@ export const useStore = create<State>((set, get) => ({
   edges: [],
   ink: [],
   pen: false,
+  eraser: false,
   past: [],
   future: [],
   fx: {},

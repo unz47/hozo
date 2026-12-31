@@ -2026,6 +2026,15 @@ button {
   overflow: visible;
   pointer-events: none;
 }
+.pen-pad.erase {
+  cursor: none;
+}
+.eraser-ring {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
 .ink {
   position: absolute;
   /* 部品（z-index 0〜2、選ぶと 1000 台）より上に描く */

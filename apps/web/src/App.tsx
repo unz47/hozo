@@ -26,6 +26,7 @@ import { useLang, useT } from "./i18n";
 import {
   ChevronIcon,
   DownloadIcon,
+  EraserIcon,
   MoonIcon,
   OpenIcon,
   PanelIcon,
@@ -93,6 +94,8 @@ export function App() {
   const toast = useStore((s) => s.toast);
   const muted = useStore((s) => s.muted);
   const pen = useStore((s) => s.pen);
+  const eraser = useStore((s) => s.pen && s.eraser);
+  const inked = useStore((s) => s.ink.length > 0);
   const drag = useDrag();
   const flow = useReactFlow<HNode, Edge>();
   const beforeDelete = useRef<Snap | null>(null);
@@ -194,16 +197,31 @@ export function App() {
     if (!scope) setTimeout(() => fitVisible(400), 380);
   };
 
+  // ペンと消しゴムは持ちかえる。持っているほうをもう一度押すと置く
   const togglePen = () => {
     drag.flush();
-    const on = !st().pen;
-    useStore.setState({ pen: on });
-    if (on) {
+    const { pen, eraser } = st();
+    useStore.setState({ pen: !pen || eraser, eraser: false });
+    if (!pen) {
       st().say(
-        t("部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、軽く押すと消えます。"),
+        t(
+          "部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、消しゴムでなぞると消えます。",
+        ),
         "info",
       );
     }
+  };
+  const toggleEraser = () => {
+    drag.flush();
+    const on = !(st().pen && st().eraser);
+    useStore.setState({ pen: on, eraser: on });
+  };
+  const clearInk = () => {
+    const before = st().snap();
+    useStore.setState({ ink: [] });
+    st().commit(before);
+    knock("place");
+    st().say(t("書きこみをすべて消しました（元に戻すで戻せます）。"), "info");
   };
 
   // 右クリックのメニューの項目。押したもの（何もないところ・箱・部品・線）で変える
@@ -211,7 +229,17 @@ export function App() {
     { label: t("図を整える"), run: () => tidyUp() },
     { label: t("全体を表示"), run: () => fitVisible(300) },
     null,
-    { label: t(st().pen ? "ペンを置く" : "ペンで描く"), run: togglePen },
+    { label: t(st().pen && !st().eraser ? "ペンを置く" : "ペンで描く"), run: togglePen },
+    ...(st().ink.length
+      ? [
+          {
+            label: t(st().pen && st().eraser ? "消しゴムを置く" : "消しゴムで消す"),
+            run: toggleEraser,
+          },
+          null,
+          { label: t("書きこみをすべて消す"), run: clearInk },
+        ]
+      : []),
   ];
   const nodeItems = (node: HNode): MenuItem[] => {
     // 選んでいる部品の上で開いたら、選んでいるものすべてが相手
@@ -250,7 +278,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && st().pen) {
-        useStore.setState({ pen: false });
+        useStore.setState({ pen: false, eraser: false });
         return;
       }
       if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -487,13 +515,31 @@ export function App() {
           <button
             type="button"
             onClick={togglePen}
-            aria-pressed={pen}
+            aria-pressed={pen && !eraser}
             title={t(
-              pen ? "ペンを置く（Esc）" : "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）",
+              pen && !eraser
+                ? "ペンを置く（Esc）"
+                : "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）",
             )}
             aria-label={t("ペン")}
           >
             <PenIcon />
+          </button>
+          <button
+            type="button"
+            onClick={toggleEraser}
+            aria-pressed={eraser}
+            disabled={!inked && !eraser}
+            title={t(
+              eraser
+                ? "消しゴムを置く（Esc）"
+                : inked
+                  ? "消しゴム（なぞった書きこみを消す）"
+                  : "消しゴム（消す書きこみがありません）",
+            )}
+            aria-label={t("消しゴム")}
+          >
+            <EraserIcon />
           </button>
           <span className="sep" />
           <button
@@ -645,7 +691,7 @@ export function App() {
           <InkLayer />
           <Retract />
         </ReactFlow>
-        {pen && <PenPad flush={drag.flush} />}
+        {pen && <PenPad flush={drag.flush} onMenu={(e) => menuAt(e, paneItems())} />}
         <ContextMenu />
         {toast && (
           <output key={toast.n} className="toast">

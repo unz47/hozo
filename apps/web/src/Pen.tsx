@@ -1,6 +1,7 @@
 // ペン。持っているあいだはキャンバスの上に描く面をかぶせ、描いた線を離した瞬間に読む（stroke.ts）。
 // つなぐ・箱にするは今までの操作と同じ決まり（canConnect・canNest）で確かめ、同じ音と動きで返す。
 // 書きこみは図と一緒に保存するが、コードにも AI レビューにも渡さない。
+// 消しゴムに持ちかえると（またはペン先の消しゴム側で）、なぞったところに触れた書きこみを消す。
 
 import { type Edge, useReactFlow, ViewportPortal } from "@xyflow/react";
 import { useEffect, useRef } from "react";
@@ -9,7 +10,7 @@ import { absOf, type XY } from "./geometry";
 import { t } from "./i18n";
 import { canConnect, type PartKind } from "./parts";
 import { knock } from "./sound";
-import { type HNode, makeNode, ordered, useStore } from "./store";
+import { type HNode, makeNode, ordered, type Snap, useStore } from "./store";
 import {
   around,
   distanceTo,
@@ -30,6 +31,25 @@ function freshId(prefix: string) {
   let id = `${prefix}-p${++serial}`;
   while (taken.has(id)) id = `${prefix}-p${++serial}`;
   return id;
+}
+
+/** 消しゴムの半径（画面の px）。拡大・縮小しても、指で触れる大きさは変えない。 */
+const ERASER = 12;
+
+/** a から b へ動いた消しゴムに触れた書きこみ。間を半径の半分ずつ区切って、速く動かしても飛ばさない。 */
+function touched(a: XY, b: XY, r: number): Set<string> {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (r / 2)));
+  const hit = new Set<string>();
+  for (const k of st().ink) {
+    for (let i = 0; i <= steps; i++) {
+      const p = { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps };
+      if (distanceTo(k.d, p) < r) {
+        hit.add(k.id);
+        break;
+      }
+    }
+  }
+  return hit;
 }
 
 // 消える途中の線。図には入れないので、store とは分けておく
@@ -135,10 +155,21 @@ function enclose(ids: string[]): boolean {
 }
 
 /** ペンを持っているあいだ、キャンバスにかぶせる描く面。 */
-export function PenPad({ flush }: { flush: () => void }) {
+export function PenPad({
+  flush,
+  onMenu,
+}: {
+  flush: () => void;
+  /** 描く面の上で右クリックしたとき（下のキャンバスには届かないので、ここで受ける）。 */
+  onMenu: (e: MouseEvent) => void;
+}) {
   const flow = useReactFlow<HNode, Edge>();
+  const eraser = useStore((s) => s.eraser);
   const pad = useRef<HTMLDivElement>(null);
   const live = useRef<SVGPathElement>(null);
+  const ring = useRef<SVGCircleElement>(null);
+  // 消しゴムでなぞっている途中。消すのはその場で、元に戻すは離したときに 1 回にまとめる
+  const rub = useRef<{ id: number; last: XY; before: Snap; count: number } | null>(null);
   const stroke = useRef<{
     id: number;
     pts: XY[];
@@ -146,6 +177,22 @@ export function PenPad({ flush }: { flush: () => void }) {
     left: number;
     top: number;
   } | null>(null);
+
+  // 右クリック。メニューの項目は開くたびに App が作るので、最新の関数を呼ぶ
+  const menu = useRef(onMenu);
+  menu.current = onMenu;
+  useEffect(() => {
+    const el = pad.current;
+    if (!el) return;
+    const open = (e: MouseEvent) => menu.current(e);
+    el.addEventListener("contextmenu", open);
+    return () => el.removeEventListener("contextmenu", open);
+  }, []);
+
+  // ペンに持ちかえたら、消しゴムの輪をしまう
+  useEffect(() => {
+    if (!eraser) ring.current?.style.setProperty("visibility", "hidden");
+  }, [eraser]);
 
   // ホイールとトラックパッドのつまみで、指した場所を中心に拡大・縮小する（React Flow と同じ向き）
   useEffect(() => {
@@ -167,11 +214,51 @@ export function PenPad({ flush }: { flush: () => void }) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [flow]);
 
+  // 消しゴムの輪を、指しているところに出す
+  const showRing = (e: React.PointerEvent | null) => {
+    const el = ring.current;
+    const r = pad.current?.getBoundingClientRect();
+    if (!el || !r) return;
+    const on = e && (st().eraser || rub.current);
+    el.style.visibility = on ? "visible" : "hidden";
+    if (on) {
+      el.setAttribute("cx", String(e.clientX - r.left));
+      el.setAttribute("cy", String(e.clientY - r.top));
+    }
+  };
+
+  const rubTo = (p: XY) => {
+    const r = rub.current;
+    if (!r) return;
+    const gone = touched(r.last, p, ERASER / flow.getZoom());
+    r.last = p;
+    if (!gone.size) return;
+    r.count += gone.size;
+    useStore.setState((x) => ({ ink: x.ink.filter((k) => !gone.has(k.id)) }));
+  };
+
+  const rubEnd = () => {
+    const r = rub.current;
+    if (!r) return;
+    rub.current = null;
+    st().commit(r.before);
+    if (r.count) knock("place");
+  };
+
   const down = (e: React.PointerEvent) => {
-    if (e.button !== 0 || stroke.current) return;
+    // ペン先の消しゴム側（button 5）は、消しゴムに持ちかえていなくても消しゴムとして使う
+    const rubbing = st().eraser || e.button === 5;
+    if ((e.button !== 0 && !rubbing) || stroke.current || rub.current) return;
     e.preventDefault();
     flush();
     pad.current?.setPointerCapture(e.pointerId);
+    if (rubbing) {
+      const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      rub.current = { id: e.pointerId, last: p, before: st().snap(), count: 0 };
+      showRing(e);
+      rubTo(p);
+      return;
+    }
     const r = pad.current?.getBoundingClientRect();
     const left = r?.left ?? 0;
     const top = r?.top ?? 0;
@@ -188,10 +275,17 @@ export function PenPad({ flush }: { flush: () => void }) {
   };
 
   const move = (e: React.PointerEvent) => {
-    const s = stroke.current;
-    if (!s || s.id !== e.pointerId) return;
+    showRing(e);
     // 速く描いたときに間の点を落とさないよう、まとめて届いた点も拾う
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+    if (rub.current?.id === e.pointerId) {
+      for (const ev of events.length ? events : [e.nativeEvent]) {
+        rubTo(flow.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }));
+      }
+      return;
+    }
+    const s = stroke.current;
+    if (!s || s.id !== e.pointerId) return;
     for (const ev of events.length ? events : [e.nativeEvent]) {
       s.pts.push(flow.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }));
       s.screen.push(ev.clientX - s.left, ev.clientY - s.top);
@@ -200,6 +294,11 @@ export function PenPad({ flush }: { flush: () => void }) {
   };
 
   const up = (e: React.PointerEvent) => {
+    if (rub.current?.id === e.pointerId) {
+      rubEnd();
+      if (e.pointerType !== "mouse") showRing(null);
+      return;
+    }
     const s = stroke.current;
     if (!s || s.id !== e.pointerId) return;
     stroke.current = null;
@@ -244,19 +343,24 @@ export function PenPad({ flush }: { flush: () => void }) {
   const cancel = () => {
     stroke.current = null;
     live.current?.setAttribute("d", "");
+    // 途中まで消した分は、元に戻せるように残す
+    rubEnd();
+    showRing(null);
   };
 
   return (
     <div
       ref={pad}
-      className="pen-pad"
+      className={eraser ? "pen-pad erase" : "pen-pad"}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
+      onPointerLeave={() => rub.current || showRing(null)}
     >
       <svg aria-hidden="true">
         <path ref={live} className="pen-live" />
+        <circle ref={ring} className="eraser-ring" r={ERASER} style={{ visibility: "hidden" }} />
       </svg>
     </div>
   );

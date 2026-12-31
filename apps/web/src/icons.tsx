@@ -1,5 +1,5 @@
 // 線のアイコン。依存を増やさないよう、SVG をここに直接書いている。
-// 操作のアイコン（戻す・やり直す・音・太陽・月）と雲は Lucide の形をもとにしている。
+// 操作のアイコン（戻す・やり直す・音・太陽・月・ペン・消しゴム）と雲は Lucide の形をもとにしている。
 // Lucide: ISC License, Copyright (c) Lucide Contributors. https://lucide.dev/license
 // 部品のアイコンは AWS 公式（AWS Architecture Icons）。加工せず、画像としてそのまま表示する。
 // 扱いの決まりは aws-icons/NOTICE.md にある。
@@ -80,6 +80,13 @@ export const PenIcon = () => (
   <Svg>
     <path d="M13 21h8" />
     <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+  </Svg>
+);
+export const EraserIcon = () => (
+  <Svg>
+    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+    <path d="M22 21H7" />
+    <path d="m5 11 9 9" />
   </Svg>
 );
 /** 左右のパネルを出す・隠す。出ているときは、パネルの側を塗る */

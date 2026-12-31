@@ -161,8 +161,17 @@ const EN: Record<string, string> = {
   "ペン（なぞってつなぐ・囲んで箱にする・書きこむ）":
     "Pen (trace between parts to connect, circle parts to box them, or draw)",
   "ペンを置く（Esc）": "Put the pen down (Esc)",
-  "部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、軽く押すと消えます。":
-    "Trace from one part to another to connect them, or circle parts to put them in a box. Tap a drawing to erase it.",
+  "部品から部品へなぞるとつながり、囲むと箱になります。書きこみは、消しゴムでなぞると消えます。":
+    "Trace from one part to another to connect them, or circle parts to put them in a box. Rub drawings out with the eraser.",
+  消しゴム: "Eraser",
+  "消しゴムを置く（Esc）": "Put the eraser down (Esc)",
+  "消しゴム（なぞった書きこみを消す）": "Eraser (rub out drawings)",
+  "消しゴム（消す書きこみがありません）": "Eraser (no drawings to erase)",
+  消しゴムで消す: "Erase with the eraser",
+  消しゴムを置く: "Put the eraser down",
+  書きこみをすべて消す: "Clear all drawings",
+  "書きこみをすべて消しました（元に戻すで戻せます）。":
+    "Cleared all drawings (undo brings them back).",
   "書きこみとして残しました。": "Kept as a drawing.",
   "別々の箱にある部品は、まとめて囲めません。":
     "Parts in different boxes can't be circled together.",
